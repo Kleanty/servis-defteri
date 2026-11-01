@@ -66,7 +66,7 @@ k('kayıtsız plaka: 202, araç oluşmadı',r5.status_code==202 and db().execute
 # --- eşleşmeyenler sayfası ve eylemler ---
 s=a.get('/eslesmeyen-kayitlar',environ_overrides=R); t=s.get_data(as_text=True)
 k('eşleşmeyenler sayfası açılır, kayıtlar listelenir',s.status_code==200 and 'Kayıt no: E4' in t and 'Kayıt no: E3' in t)
-k('menüde rozet görünür','Dış sistem <span class="badge text-bg-danger">' in a.get('/panel',environ_overrides=R).get_data(as_text=True))
+k('menüde rozet görünür','<span class="badge text-bg-danger">' in a.get('/panel',environ_overrides=R).get_data(as_text=True))
 k('girişsiz eşleşmeyenler sayfası yönlendirir',api.get('/eslesmeyen-kayitlar',environ_overrides=R).status_code in (302,401))
 ac=db().execute("select id from is_emirleri where durum!='Tamamlandı' order by id").fetchall()
 k('bağla: seçilen iş emrine işler',P('/eslesmeyen-kayitlar/E3/bagla',is_emri_id=ac[0][0]).status_code==302 and db().execute("select durum,is_emri_id from entegrasyon_kayit where kayit_no='E3'").fetchone()==('eslesti',ac[0][0]))

@@ -1,0 +1,68 @@
+{# Hasar haritası: iş emrinde araç şeması. hasar_duzenle = dokunarak işaretleme (form alanı "hasar"), hasar_goster = salt okunur özet. #}
+{% macro hasar_svg(deger='', duzenle=False) -%}
+{% set m={} %}{% for x in (deger|hasar_liste) %}{% set _=m.update({x.k:x}) %}{% endfor %}
+<svg class="hasar-svg{{' duz' if duzenle}}" viewBox="0 -18 320 640" role="img" aria-label="Araç hasar şeması (üstten görünüm)">
+  <rect class="govde" x="28" y="12" width="264" height="572" rx="50"/>
+  <g class="tekerler"><rect x="20" y="84" width="14" height="46" rx="5"/><rect x="286" y="84" width="14" height="46" rx="5"/><rect x="20" y="440" width="14" height="46" rx="5"/><rect x="286" y="440" width="14" height="46" rx="5"/></g>
+  {% for k,et,d,tx,ty in hasar_parcalar %}{% set x=m.get(k) %}<g class="parca{{' s-'~x.sid if x}}" data-k="{{k}}" data-ad="{{et}}"{% if duzenle %} tabindex="0" role="button" aria-label="{{et}}"{% endif %}><path d="{{d}}"/><text class="hrf" x="{{tx}}" y="{{ty}}">{{x.harf if x}}</text></g>{% endfor %}
+  <text class="etk" x="160" y="-5" text-anchor="middle">ÖN</text><text class="etk" x="160" y="609" text-anchor="middle">ARKA</text><text class="etk" x="6" y="-5">SOL</text><text class="etk" x="314" y="-5" text-anchor="end">SAĞ</text>
+</svg>
+{%- endmacro %}
+
+{% macro hasar_duzenle(deger='') -%}
+<div class="hasar-kutu" data-hasar>
+  <input type="hidden" name="hasar" class="hasar-girdi" value="{{deger or ''}}">
+  <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+    <div class="fw-bold text-nowrap">🚗 Hasar durumu <span class="hasar-say badge text-bg-secondary ms-1"></span></div>
+    <button type="button" class="btn btn-sm btn-outline-secondary hasar-hepsini text-nowrap" hidden>Temizle</button>
+  </div>
+  <div class="small-muted mb-1">Hasarlı parçaya dokun. Hasar yoksa hiçbir şey işaretleme.</div>
+  {{ hasar_svg(deger, True) }}
+  <ul class="hasar-liste list-unstyled mb-0"></ul>
+  <div class="hasar-panel" hidden>
+    <div class="hasar-perde"></div>
+    <div class="hasar-sheet" role="dialog" aria-modal="true" aria-label="Hasar ayrıntısı">
+      <div class="d-flex justify-content-between align-items-center mb-3"><div class="fs-5 fw-bold hasar-baslik"></div><button type="button" class="btn-close hasar-kapat" aria-label="Kapat"></button></div>
+      <div class="small-muted mb-1">Hasar türü</div>
+      <div class="sec-grup mb-3">{% for k,v in hasar_tur.items() %}<button type="button" class="sec-btn" data-tur="{{k}}"><span class="harf">{{v[1]}}</span>{{v[0]}}</button>{% endfor %}</div>
+      <div class="small-muted mb-1">Şiddet</div>
+      <div class="sec-grup mb-3">{% for k,v in hasar_siddet.items() %}<button type="button" class="sec-btn sid-{{k}}" data-sid="{{k}}">{{v}}</button>{% endfor %}</div>
+      <div class="d-flex gap-2"><button type="button" class="btn btn-outline-danger flex-fill hasar-temizle">Temizle</button><button type="button" class="btn btn-primary flex-fill hasar-tamam">Tamam</button></div>
+    </div>
+  </div>
+</div>
+{%- endmacro %}
+
+{% macro hasar_goster(deger, ac=False) -%}
+{% set liste=deger|hasar_liste %}{% if liste %}
+<details class="hasar-goster mt-2" {% if ac %}open{% endif %}>
+  <summary><span class="hasar-rozet">🚗 Hasar · {{liste|length}} parça</span></summary>
+  <div class="hasar-ic">{{ hasar_svg(deger, False) }}
+  <ul class="list-unstyled mb-0">{% for x in liste %}<li><span class="nokta s-{{x.sid}}"></span><span><b>{{x.etiket}}</b> · {{x.tur}} · {{x.sid_ad}}</span></li>{% endfor %}</ul></div>
+</details>{% endif %}
+{%- endmacro %}
+
+{# Kapalı bölüm: tıklayınca harita açılır. Kayıt varsa düğmede "Hasar · N parça" yazar. #}
+{% macro hasar_bolum(deger='') -%}
+{% set n=(deger|hasar_liste)|length %}
+<details class="hasar-ac mt-3">
+  <summary class="{{'var' if n}}"><span class="hasar-ozet-metin">{% if n %}🚗 Hasar · {{n}} parça{% else %}🚗 Hasar işaretle{% endif %}</span><span class="ok" aria-hidden="true">▾</span></summary>
+  <div class="mt-2">{{ hasar_duzenle(deger) }}</div>
+</details>
+{%- endmacro %}
+
+{# İş emri kartı: yalnız küçük düğme; dokununca alttan salt okunur pencere açılır (liste uzamaz). #}
+{% macro hasar_buton(deger, kisa=False) -%}
+{% set liste=deger|hasar_liste %}{% if liste %}
+<div class="hasar-modal {{ 'hasar-yan' if kisa else 'mt-2' }}">
+  {% if kisa %}<button type="button" class="hasar-rozet hasar-kisa" data-hasar-ac aria-label="Hasar kaydı: {{liste|length}} parça">🚗 {{liste|length}}</button>{% else %}<button type="button" class="hasar-rozet" data-hasar-ac>🚗 Hasar · {{liste|length}} parça</button>{% endif %}
+  <div class="hasar-panel" hidden><div class="hasar-perde"></div>
+    <div class="hasar-sheet hasar-oku" role="dialog" aria-modal="true" aria-label="Hasar kaydı">
+      <div class="d-flex justify-content-between align-items-center mb-1"><div class="fs-5 fw-bold">🚗 Hasar kaydı</div><button type="button" class="btn-close hasar-kapat" aria-label="Kapat"></button></div>
+      {{ hasar_svg(deger, False) }}
+      <ul class="list-unstyled mb-3">{% for x in liste %}<li class="hasar-oku-satir"><span class="nokta s-{{x.sid}}"></span><span><b>{{x.etiket}}</b> · {{x.tur}} · {{x.sid_ad}}</span></li>{% endfor %}</ul>
+      <button type="button" class="btn btn-primary w-100 hasar-kapat">Kapat</button>
+    </div>
+  </div>
+</div>{% endif %}
+{%- endmacro %}

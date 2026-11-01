@@ -21,8 +21,8 @@ k('iki cihaz da girişli',a.get('/panel',environ_overrides=R).status_code==200 a
 h=a.get('/panel',environ_overrides=R).get_data(as_text=True)
 k('yedek yok -> uyarı',('Henüz hiç yedek' in h))
 os.makedirs(A.BACKUP_DIR,exist_ok=True); f=os.path.join(A.BACKUP_DIR,'servis_x.db'); open(f,'w').close()
-h=a.get('/panel',environ_overrides=R).get_data(as_text=True); k('taze yedek -> "az önce", uyarı yok','Son yedek: az önce' in h and 'Yedekleme çalışmıyor' not in h)
-os.utime(f,(time.time()-5*3600,)*2); h=a.get('/panel',environ_overrides=R).get_data(as_text=True); k('5 saat önce yazılır','Son yedek: 5 saat önce' in h and 'Yedekleme çalışmıyor' not in h)
+h=a.get('/istatistik',environ_overrides=R).get_data(as_text=True); k('taze yedek -> "az önce", uyarı yok','Son yedek: az önce' in h and 'Yedekleme çalışmıyor' not in h)
+os.utime(f,(time.time()-5*3600,)*2); h=a.get('/istatistik',environ_overrides=R).get_data(as_text=True); k('5 saat önce yazılır','Son yedek: 5 saat önce' in h and 'Yedekleme çalışmıyor' not in h)
 os.utime(f,(time.time()-3*86400,)*2); h=a.get('/panel',environ_overrides=R).get_data(as_text=True); k('3 gün -> kırmızı uyarı','3 gün önce' in h and 'Yedekleme çalışmıyor' in h)
 # çöp kutusu: müşteri+araç+iş emri
 P(a,'/is-emirleri/hizli',plaka='35ABC123',musteri_ad='ali veli',telefon='0532 111 22 33',gelis_nedeni='Yağ değişimi',giris_km='100000')

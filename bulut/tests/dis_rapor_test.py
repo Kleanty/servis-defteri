@@ -1,5 +1,5 @@
 # Dış kod incelemesi (2026-10-29) düzeltmeleri: form gövdesi maskeleme, umask, USB tarama sınıfı, örnek iletişim bilgisi, .gitignore.
-import os,re,sys,shutil,tempfile,types
+import os,sys,shutil,tempfile,types
 os.environ['FORCE_HTTPS_COOKIE']='0'
 d=tempfile.mkdtemp(); shutil.copytree(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),d+'/a',ignore=shutil.ignore_patterns('data','__pycache__')); os.chdir(d+'/a'); sys.path.insert(0,'.')
 sys.path.insert(0,'yazdirma_ajani')

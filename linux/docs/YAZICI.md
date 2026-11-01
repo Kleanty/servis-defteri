@@ -17,21 +17,6 @@ Tek etiket türü: **58 × 40 mm, yatay** (solda büyük QR, sağda işletme ad�
 
 Yazıcı kapalı, kapak açık ya da kâğıt bitmişse uygulama donmaz; 8 saniye içinde anlaşılır bir hata gösterir. Art arda çift dokunuş 3 saniye engellenir.
 
-## Telefondan Bluetooth ile yazdırma (sunucu evde, yazıcı dükkânda)
-
-Sunucu (bilgisayar) evde, yazıcı dükkânda ise etiket sayfasındaki **“📲 Telefondan Bluetooth ile çıkart”** düğmesi kullanılır. Etiketi sunucu hazırlar; telefon (dükkânda, yazıcının yanında) yazıcıya doğrudan Bluetooth ile gönderir. Yazıcının sunucuya bağlı olması gerekmez.
-
-Gerekenler:
-
-- **Android + Chrome.** iPhone/Safari tarayıcıda Bluetooth yazdırmayı desteklemez.
-- **HTTPS ile açılmış adres** (alan adı / Cloudflare tüneli; bkz. `DOMAIN-BAGLAMA.txt`). `http://` adreste Chrome Bluetooth’u kapatır.
-- **BLE destekli yazıcı.** Chrome yalnızca “Bluetooth Low Energy” yazıcılarla konuşur; yalnızca klasik Bluetooth (SPP) olan yazıcılarda bu yöntem çalışmaz. Düğmeye basınca yazıcı listede görünmüyorsa veya “yazılabilir kanal bulunamadı” çıkıyorsa yazıcı BLE değildir; USB kullan.
-- Yazıcı açık ve telefona başka bir uygulamayla bağlı olmamalı.
-
-Kullanım: düğmeye bas → listeden yazıcıyı seç (ilk seferde) → etiket çıkar. Seçim sayfa açık kaldığı sürece hatırlanır. Adet düğmeleri Bluetooth için de geçerlidir.
-
-Bu yöntem etiketi `58x40 mm` TSPL komutlarıyla gönderir; yazıcı ayarları (`.env`) USB ile aynıdır. Yaygın BLE servisleri (`FF00`, `FFE0`, `18F0`, `49535343…`) otomatik denenir. Gerçek yazıcıyla ilk deneme kullanıcı tarafından doğrulanmalıdır.
-
 ## Başka bir yazıcı kullanıyorsan
 `lsusb` çıktısındaki `xxxx:yyyy` kimliğini `.env` içine `ETIKET_USB_ID=xxxx:yyyy` olarak yaz. Yazıcı TSPL konuşmuyorsa (yalnızca ESC/POS ya da ZPL) etiket çıkmaz.
 
@@ -50,4 +35,4 @@ Bu yöntem etiketi `58x40 mm` TSPL komutlarıyla gönderir; yazıcı ayarları (
 Varsayılan kaydırma XP-470B + 58×40 mm rulo için ayarlanmıştır. Kendi yazıcında etiket kayık çıkarsa önce `ETIKET_X_OFFSET` ve `ETIKET_Y_OFFSET` değerlerini değiştir.
 Plaka uzun ya da yabancıysa yazı tipi otomatik küçülür, etiketten taşmaz.
 
-QR indirme seçeneği ekrandan kaldırıldı. Etiket, sunucuya USB ile bağlı yazıcıdan ya da (yukarıdaki koşullarla) telefondan Bluetooth ile çıkar.
+QR indirme seçeneği ekrandan kaldırıldı. Etiket, bilgisayara USB ile bağlı yazıcıdan çıkar.

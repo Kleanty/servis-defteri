@@ -44,9 +44,11 @@ def _sirri_yukle():
     yol=os.path.join(BASE_DIR,'data','.secret_key')
     try:
         if os.path.exists(yol):
-            with open(yol) as f: k=f.read().strip()
-            if k: return k
-            os.remove(yol)      # boş/yarım kalmış dosya: yeniden üret
+            for _ in range(10):         # başka süreç dosyayı yeni oluşturmuş, henüz yazmamış olabilir: kısa süre bekle
+                with open(yol) as f: k=f.read().strip()
+                if k: return k
+                time.sleep(0.1)
+            os.remove(yol)      # hâlâ boş: yarım kalmış dosya, yeniden üret
         os.makedirs(os.path.dirname(yol),exist_ok=True); k=secrets.token_hex(32)
         fd=os.open(yol,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600); os.write(fd,k.encode()); os.close(fd); return k
     except FileExistsError:                           # iki süreç aynı anda başladı: kazananın yazdığı anahtarı oku
@@ -349,6 +351,51 @@ def f_tel_ara(tel):
 def tel_goster(t):
     d=temiz_tel(t)
     return f'{d[:4]} {d[4:7]} {d[7:9]} {d[9:]}' if TEL_RE.match(d) else (t or '')
+# ===================== HASAR HARİTASI =====================
+# Her iş emrinde araç şeması: parça başına tür + şiddet. Veri is_emirleri.hasar içinde JSON: {"kaput":["gocuk","orta"],...}
+HASAR_TUR={'cizik':('Çizik','Ç'),'gocuk':('Göçük','G'),'kirik':('Kırık / Çatlak','K')}
+HASAR_SIDDET={'hafif':'Hafif','orta':'Orta','agir':'Ağır'}
+def _rr(x,y,w,h,r): return f'M{x+r} {y}H{x+w-r}Q{x+w} {y} {x+w} {y+r}V{y+h-r}Q{x+w} {y+h} {x+w-r} {y+h}H{x+r}Q{x} {y+h} {x} {y+h-r}V{y+r}Q{x} {y} {x+r} {y}Z'
+def _poly(*p): return 'M'+'L'.join(f'{x} {y}' for x,y in p)+'Z'
+# (anahtar, etiket, yol, etiket_x, etiket_y) — üstten görünüm, ön yukarıda; görünümde SOL sol tarafta
+HASAR_PARCALAR=[
+ ('on_tampon','Ön tampon',_rr(96,20,128,36,14),160,38),
+ ('kaput','Kaput',_poly((100,62),(220,62),(228,162),(92,162)),160,112),
+ ('on_cam','Ön cam',_poly((94,168),(226,168),(214,216),(106,216)),160,192),
+ ('tavan','Tavan',_rr(106,222,108,158,10),160,301),
+ ('arka_cam','Arka cam',_poly((106,386),(214,386),(226,432),(94,432)),160,409),
+ ('bagaj','Bagaj',_poly((92,438),(228,438),(220,536),(100,536)),160,487),
+ ('arka_tampon','Arka tampon',_rr(96,542,128,36,14),160,560),
+ ('sol_on_camurluk','Sol ön çamurluk',_rr(36,64,52,98,12),62,113),
+ ('sol_on_kapi','Sol ön kapı',_rr(44,168,50,106,8),69,221),
+ ('sol_arka_kapi','Sol arka kapı',_rr(44,280,50,106,8),69,333),
+ ('sol_arka_camurluk','Sol arka çamurluk',_rr(36,392,52,144,12),62,464),
+ ('sag_on_camurluk','Sağ ön çamurluk',_rr(232,64,52,98,12),258,113),
+ ('sag_on_kapi','Sağ ön kapı',_rr(226,168,50,106,8),251,221),
+ ('sag_arka_kapi','Sağ arka kapı',_rr(226,280,50,106,8),251,333),
+ ('sag_arka_camurluk','Sağ arka çamurluk',_rr(232,392,52,144,12),258,464),
+ ('sol_on_far','Sol ön far',_rr(48,28,44,28,10),70,43),
+ ('sag_on_far','Sağ ön far',_rr(228,28,44,28,10),250,43),
+ ('sol_arka_far','Sol arka far (stop)',_rr(48,540,44,28,10),70,555),
+ ('sag_arka_far','Sağ arka far (stop)',_rr(228,540,44,28,10),250,555),
+]
+HASAR_ETIKET={p[0]:p[1] for p in HASAR_PARCALAR}
+app.jinja_env.globals.update(hasar_parcalar=HASAR_PARCALAR,hasar_tur=HASAR_TUR,hasar_siddet=HASAR_SIDDET)
+def hasar_temizle(ham):
+    """Formdan gelen JSON -> temiz JSON metni (bilinmeyen parça/tür/şiddet atılır, sıra sabit); hasar yoksa None."""
+    try: v=json.loads(ham) if isinstance(ham,str) and ham.strip() and len(ham)<4000 else {}
+    except ValueError: return None
+    if not isinstance(v,dict): return None
+    c={k:[v[k][0],v[k][1]] for k in HASAR_ETIKET if isinstance(v.get(k),(list,tuple)) and len(v[k])==2 and v[k][0] in HASAR_TUR and v[k][1] in HASAR_SIDDET}
+    return json.dumps(c,ensure_ascii=False,separators=(',',':')) if c else None
+@app.template_filter('hasar_liste')
+def hasar_liste(ham):
+    try: v=json.loads(ham) if ham else {}
+    except ValueError: return []
+    return [{'k':k,'etiket':HASAR_ETIKET[k],'tur':HASAR_TUR[v[k][0]][0],'harf':HASAR_TUR[v[k][0]][1],'sid':v[k][1],'sid_ad':HASAR_SIDDET[v[k][1]]}
+            for k in HASAR_ETIKET if isinstance(v,dict) and isinstance(v.get(k),list) and len(v[k])==2 and v[k][0] in HASAR_TUR and v[k][1] in HASAR_SIDDET]
+@app.template_filter('hasar_ozet')
+def hasar_ozet(ham): return ', '.join(f"{x['etiket']} ({x['tur'].split(' /')[0].lower()}, {x['sid_ad'].lower()})" for x in hasar_liste(ham))
 def verify_password(p,h=None):
     try:
         alg,it,salt_hex,dh=(h or APP_PASSWORD_HASH).split('$'); salt=bytes.fromhex(salt_hex)
@@ -392,7 +439,7 @@ def init_db(yol,kod):
     c.execute("DELETE FROM cop WHERE silindi_at<?",((datetime.now()-timedelta(days=COP_GUN)).strftime('%Y-%m-%d %H:%M:%S'),))
     for n in ['olusturuldu_at TEXT','guncellendi_at TEXT']: addcol(c,'musteriler',n)
     for n in ['qr_token TEXT','olusturuldu_at TEXT','guncellendi_at TEXT','hatirlatma_at TEXT']: addcol(c,'araclar',n)
-    for n in ['gelis_at TEXT','giris_km INTEGER','gidis_at TEXT','olusturuldu_at TEXT','guncellendi_at TEXT','yapilan_islem TEXT','kaynak TEXT']: addcol(c,'is_emirleri',n)
+    for n in ['gelis_at TEXT','giris_km INTEGER','gidis_at TEXT','olusturuldu_at TEXT','guncellendi_at TEXT','yapilan_islem TEXT','kaynak TEXT','hasar TEXT']: addcol(c,'is_emirleri',n)
     # backfill timestamps and QR tokens
     c.execute("UPDATE musteriler SET olusturuldu_at=COALESCE(olusturuldu_at,?) , guncellendi_at=COALESCE(guncellendi_at,?)",(now(),now()))
     rows=c.execute('SELECT id FROM araclar WHERE qr_token IS NULL OR qr_token=""').fetchall()
@@ -766,8 +813,8 @@ def disa_aktar_csv(tur):
     if tur=='is-emirleri':
         satir=[]
         for r in db.execute("SELECT i.*,a.plaka,m.ad_soyad,m.telefon FROM is_emirleri i JOIN araclar a ON a.id=i.arac_id JOIN musteriler m ON m.id=a.musteri_id ORDER BY COALESCE(i.gelis_at,i.tarih),i.id"):
-            satir.append((r['id'],zaman_filtre(r['gelis_at']) if r['gelis_at'] else '',zaman_filtre(r['gidis_at']) if r['gidis_at'] else '',plaka_goster(r['plaka']),r['ad_soyad'],tel_goster(r['telefon']),r['giris_km'],r['gelis_nedeni'],r['yapilan_islem'],r['durum'],r['notlar']))
-        return _csv_yanit('is_emirleri',['No','Geliş','Teslim','Plaka','Müşteri','Telefon','Giriş KM','Geliş nedeni','Yapılan işlem','Durum','Not'],satir)
+            satir.append((r['id'],zaman_filtre(r['gelis_at']) if r['gelis_at'] else '',zaman_filtre(r['gidis_at']) if r['gidis_at'] else '',plaka_goster(r['plaka']),r['ad_soyad'],tel_goster(r['telefon']),r['giris_km'],r['gelis_nedeni'],r['yapilan_islem'],r['durum'],r['notlar'],hasar_ozet(r['hasar'])))
+        return _csv_yanit('is_emirleri',['No','Geliş','Teslim','Plaka','Müşteri','Telefon','Giriş KM','Geliş nedeni','Yapılan işlem','Durum','Not','Hasar'],satir)
     abort(404)
 @app.route('/musteriler/ekle',methods=['POST'])
 @login_required
@@ -807,7 +854,7 @@ def araclar():
     if not musteri: sonra=len(rows)>100; rows=rows[:100]
     isler=[]; is_say=0
     if musteri:   # müşterinin tüm araçlarının son iş emirleri
-        isler=db.execute("SELECT i.id,i.durum,i.gelis_at,i.gidis_at,i.yapilan_islem,i.gelis_nedeni,i.giris_km,a.plaka FROM is_emirleri i JOIN araclar a ON a.id=i.arac_id WHERE a.musteri_id=? ORDER BY COALESCE(i.gelis_at,i.tarih) DESC,i.id DESC LIMIT 15",(musteri['id'],)).fetchall()
+        isler=db.execute("SELECT i.id,i.durum,i.gelis_at,i.gidis_at,i.yapilan_islem,i.gelis_nedeni,i.giris_km,i.hasar,a.plaka FROM is_emirleri i JOIN araclar a ON a.id=i.arac_id WHERE a.musteri_id=? ORDER BY COALESCE(i.gelis_at,i.tarih) DESC,i.id DESC LIMIT 15",(musteri['id'],)).fetchall()
         is_say=db.execute('SELECT COUNT(*) FROM is_emirleri i JOIN araclar a ON a.id=i.arac_id WHERE a.musteri_id=?',(musteri['id'],)).fetchone()[0]
     ms=db.execute('SELECT id,ad_soyad FROM musteriler ORDER BY ad_soyad').fetchall(); return render_template('araclar.html',kayitlar=rows,musteri_listesi=ms,q=q,musteri=musteri,isler=isler,is_say=is_say,sayfa=s,sonra=sonra,sayfa_ucu='araclar')
 @app.route('/araclar/ekle',methods=['POST'])
@@ -855,7 +902,7 @@ def qr_arac(token):
     a=db.execute('''SELECT a.id,a.plaka,a.marka,a.model,a.model_yili,a.yakit_tipi,a.sanziman,a.kilometre,m.ad_soyad'''+(',m.telefon' if usta else '')+''' FROM araclar a JOIN musteriler m ON m.id=a.musteri_id WHERE a.qr_token=?''',(token,)).fetchone()
     if not a: abort(404)
     toplam=db.execute('SELECT COUNT(*) FROM is_emirleri WHERE arac_id=?',(a['id'],)).fetchone()[0]
-    hs=db.execute('SELECT id,durum,gelis_at,gidis_at,yapilan_islem,gelis_nedeni,giris_km FROM is_emirleri WHERE arac_id=? ORDER BY gelis_at DESC,id DESC LIMIT 300',(a['id'],)).fetchall()
+    hs=db.execute('SELECT id,durum,gelis_at,gidis_at,yapilan_islem,gelis_nedeni,giris_km'+(',hasar' if usta else '')+' FROM is_emirleri WHERE arac_id=? ORDER BY gelis_at DESC,id DESC LIMIT 300',(a['id'],)).fetchall()
     sinir=(datetime.now()-timedelta(days=3)).strftime('%Y-%m-%d %H:%M:%S')     # usta için "Tamamlandı" bildirimi 3 gün görünür, sonra kalkar (kayıt geçmişte durur)
     yeni_tamam={h['id'] for h in hs if h['durum']=='Tamamlandı' and (h['gidis_at'] or '')>=sinir} if usta else set()
     # giriş yapmış usta kendi telefonuyla okutursa müşteriyi arama/haber verme düğmelerini görür; herkese açık sayfada telefon HİÇ yok
@@ -952,7 +999,7 @@ def is_emri_duzenle(is_emri_id):
         if not km: flash('Giriş KM zorunludur.','danger'); return redirect(url_for('is_emri_duzenle',is_emri_id=is_emri_id,geri=geri))
         if len(str(int(km)))>7: flash('Giriş KM çok büyük görünüyor, kontrol et.','danger'); return redirect(url_for('is_emri_duzenle',is_emri_id=is_emri_id,geri=geri))
         km=str(int(km))
-        db.execute('''UPDATE is_emirleri SET arac_id=?,gelis_at=?,giris_km=?,gidis_at=?,gelis_nedeni=?,yapilan_islem=?,durum=?,notlar=?,guncellendi_at=?,tarih=? WHERE id=?''',(f.get('arac_id'),ga,km,gi,f.get('gelis_nedeni','').strip()[:500],f.get('yapilan_islem','').strip()[:500] or None,durum,f.get('notlar','').strip()[:1000],now(),ga[:10],is_emri_id))
+        db.execute('''UPDATE is_emirleri SET arac_id=?,gelis_at=?,giris_km=?,gidis_at=?,gelis_nedeni=?,yapilan_islem=?,durum=?,notlar=?,guncellendi_at=?,tarih=?,hasar=? WHERE id=?''',(f.get('arac_id'),ga,km,gi,f.get('gelis_nedeni','').strip()[:500],f.get('yapilan_islem','').strip()[:500] or None,durum,f.get('notlar','').strip()[:1000],now(),ga[:10],hasar_temizle(f.get('hasar')),is_emri_id))
         for aid_ in {i['arac_id'],int(f.get('arac_id'))}: arac_km_guncelle(db,aid_)
         db.commit(); log_olay(f'İş emri #{is_emri_id} düzenlendi'); flash('İş emri güncellendi.','success'); return redirect(geri or url_for('is_emirleri'))
     return render_template('is_emri_duzenle.html',i=i,geri=geri,sik_islemler=sik_islemler(db),ozel_islemler=[r[0] for r in db.execute('SELECT ad FROM ozel_islem ORDER BY id')],islem_kategorileri=ISLEM_KATEGORILERI,arac_listesi=araclar_(),durum_secenekleri=DURUM_SECENEKLERI)
@@ -1295,7 +1342,7 @@ ISIMSIZ_ON_EK='İSİMSİZ'   # isim girilmeden açılan kayıtlarda müşteri ad
 @login_required
 def is_emri_hizli():
     f=request.form
-    form={k:f.get(k,'').strip() for k in ['plaka','musteri_ad','telefon','gelis_nedeni','marka','marka_diger','model','giris_km','notlar']}
+    form={k:f.get(k,'').strip() for k in ['plaka','musteri_ad','telefon','gelis_nedeni','marka','marka_diger','model','giris_km','notlar','hasar']}
     ozel=bool(f.get('ozel_plaka')); form['ozel_plaka']=ozel
     def hata(m): return is_emirleri_render(form,m,400)
     plaka=temiz_plaka(form['plaka'])
@@ -1332,8 +1379,8 @@ def is_emri_hizli():
                 if not ad: ad=ISIMSIZ_ON_EK        # isim boşsa yalnızca "İSİMSİZ" yazılır; plaka AYRI alanda tutulur, isme karışmaz
                 mid=db.execute('INSERT INTO musteriler(ad_soyad,telefon,olusturuldu_at,guncellendi_at) VALUES(?,?,?,?)',(ad,tel or None,t,t)).lastrowid
             arac_id=db.execute('INSERT INTO araclar(musteri_id,plaka,marka,model,kilometre,lpg_durumu,qr_token,olusturuldu_at,guncellendi_at) VALUES(?,?,?,?,?,0,?,?,?)',(mid,plaka,marka,model,km,yeni_token(g.dukkan['kod']),t,t)).lastrowid; yeni_arac=True
-        db.execute('INSERT INTO is_emirleri(arac_id,tarih,gelis_nedeni,durum,notlar,gelis_at,giris_km,olusturuldu_at,guncellendi_at,kaynak) VALUES(?,?,?,?,?,?,?,?,?,?)',
-            (arac_id,t[:10],form['gelis_nedeni'][:500],'Devam Ediyor',form['notlar'][:1000],t,km,t,t,'form'))
+        db.execute('INSERT INTO is_emirleri(arac_id,tarih,gelis_nedeni,durum,notlar,gelis_at,giris_km,olusturuldu_at,guncellendi_at,kaynak,hasar) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+            (arac_id,t[:10],form['gelis_nedeni'][:500],'Devam Ediyor',form['notlar'][:1000],t,km,t,t,'form',hasar_temizle(form['hasar'])))
         arac_km_guncelle(db,arac_id)
         db.commit()
     except sqlite3.Error:
@@ -1678,7 +1725,8 @@ def istatistik():
         if not a or (a['hatirlatma_at'] and a['hatirlatma_at']>=hat_esik): continue
         gun=(simdi.date()-datetime.strptime(tar[:10],'%Y-%m-%d').date()).days
         bakim.append(dict(a,son=tar[:10],ay=gun//30))
-    return render_template('istatistik.html',gelen=gelen,tamam=tamam,acik=acik,acik_toplam=sum(acik.values()),donem=donem,gunler=gunler,mx=mx,
+    toplam=[db.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('musteriler','araclar','is_emirleri')]
+    return render_template('istatistik.html',toplam=toplam,gelen=gelen,tamam=tamam,acik=acik,acik_toplam=sum(acik.values()),donem=donem,gunler=gunler,mx=mx,
         d_gelen=sum(x['gelen'] for x in gunler),d_tamam=sum(x['tamam'] for x in gunler),bekleyen=bekleyen,bekleyen_gun=BEKLEYEN_GUN,
         bakim=bakim[:100],bakim_ay=BAKIM_GUN//30)
 @app.route('/araclar/<int:arac_id>/hatirlatildi',methods=['POST'])

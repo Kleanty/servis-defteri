@@ -38,30 +38,32 @@ body{background:#f1f5f9}
 @media(min-width:768px){.altmenu{display:none}body{padding-bottom:40px}}
 /* büyük bildirim */
 .bildirim{font-size:1.15rem;font-weight:600;border-width:2px}
-</style></head>
+</style>
+<link href="{{ url_for('static', filename='arayuz.css') }}?v=8" rel="stylesheet">
+<link href="{{ url_for('static', filename='hasar.css') }}?v=4" rel="stylesheet"></head>
 <body class="bg-light">
 {% set ep=request.endpoint %}
 <nav class="navbar navbar-dark bg-dark mb-3"><div class="container-fluid">
   <a class="marka-yazi navbar-brand" href="{{url_for('dashboard')}}">{% if logo %}<span class="d-inline-flex align-items-center"><span class="logo-chip"><img src="{{logo}}" alt="{{isletme.ad}}"></span><span class="marka-ad d-none d-md-inline">{{isletme.kisa_html}}</span></span>{% else %}{{isletme.kisa_html}}{% endif %}</a>
-  <div class="d-none d-md-flex gap-2">
+  <div class="d-none d-md-flex gap-2 nav-ana">
     <a class="btn btn-outline-light" href="{{url_for('dashboard')}}">Panel</a>
     <a class="btn btn-outline-light" href="{{url_for('musteriler')}}">Müşteriler</a>
     <a class="btn btn-outline-light" href="{{url_for('araclar')}}">Araçlar</a>
     <a class="btn btn-outline-light" href="{{url_for('is_emirleri')}}">İş Emirleri</a>
     <a class="btn btn-amber fw-bold" href="{{url_for('is_emirleri')}}#yeni">➕ Yeni İş Emri</a>
   </div>
-  <div class="d-flex gap-2">
-    {% if eslesmeyen or ent_red7 %}<a class="btn {{ 'btn-warning' if eslesmeyen else 'btn-outline-light' }} fw-bold text-nowrap px-2" style="font-size:.88rem" href="{{url_for('eslesmeyen_kayitlar')}}" title="Dış sistemden gelen kayıtlar: karar bekleyenler ve reddedilenler"><span class="d-none d-sm-inline">🔗 </span>Dış sistem{% if eslesmeyen %} <span class="badge text-bg-danger">{{eslesmeyen}}</span>{% endif %}</a>{% endif %}
-    <a class="btn btn-outline-warning {{'active' if ep=='eklediklerim'}}" href="{{url_for('eklediklerim')}}" title="Kendi eklediğim işlemler">⭐<span class="d-none d-sm-inline"> Eklediklerim</span></a>
-    <a class="btn btn-outline-warning" href="{{url_for('istatistik')}}">📊<span class="d-none d-sm-inline"> İstatistik</span></a>
-    <a class="btn btn-outline-info" href="{{url_for('anasayfa')}}" title="Müşterilerin gördüğü web sitesi">🌐<span class="d-none d-sm-inline"> Web Sitesi</span></a>
-    <form method="post" action="{{url_for('logout')}}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-outline-danger">Çıkış</button></form>
+  <div class="d-flex gap-2 nav-yan">
+    {% if eslesmeyen or ent_red7 %}<a class="btn {{ 'btn-warning fw-bold' if eslesmeyen else 'btn-outline-light' }} nav-ik" href="{{url_for('eslesmeyen_kayitlar')}}" title="Dış sistemden gelen kayıtlar: karar bekleyenler ve reddedilenler" aria-label="Dış sistem"><span aria-hidden="true">🔗</span><span class="d-none d-xl-inline">Dış sistem</span>{% if eslesmeyen %}<span class="badge text-bg-danger">{{eslesmeyen}}</span>{% endif %}</a>{% endif %}
+    <a class="btn btn-outline-light nav-ik {{'active' if ep=='eklediklerim'}}" href="{{url_for('eklediklerim')}}" title="Kendi eklediğim işlemler" aria-label="Eklediklerim"><span aria-hidden="true">⭐</span><span class="d-none d-xl-inline">Eklediklerim</span></a>
+    <a class="btn btn-outline-light nav-ik {{'active' if ep=='istatistik'}}" href="{{url_for('istatistik')}}" title="İstatistik" aria-label="İstatistik"><span aria-hidden="true">📊</span><span class="d-none d-xl-inline">İstatistik</span></a>
+    <a class="btn btn-outline-light nav-ik" href="{{url_for('anasayfa')}}" title="Müşterilerin gördüğü web sitesi" aria-label="Web Sitesi"><span aria-hidden="true">🌐</span><span class="d-none d-xl-inline">Web Sitesi</span></a>
+    <form method="post" action="{{url_for('logout')}}" class="d-inline" data-confirm="Çıkış yapılsın mı?" data-olumlu="1"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-outline-light nav-ik nav-cikis" title="Çıkış" aria-label="Çıkış"><span aria-hidden="true">🚪</span><span class="d-none d-xl-inline">Çıkış</span></button></form>
   </div>
 </div></nav>
 <main class="container-fluid px-3">{% if veri_uyari %}<div class="alert alert-danger bildirim" role="alert">🚨 {{veri_uyari}}</div>{% endif %}
 {% with messages=get_flashed_messages(with_categories=true) %}{% for c,m in messages %}<div class="alert alert-{{c}} bildirim" role="alert">{{'✅' if c=='success' else '⛔' if c in ('danger','error') else '⚠️'}} {{m}}</div>{% endfor %}{% endwith %}
 {% block content %}{% endblock %}
-{% if yedek and yedek.kotu and request.endpoint!='dashboard' %}<div class="small text-danger text-center mt-4 mb-2">💾 {{yedek.metin}} Yedekleme çalışmıyor olabilir.</div>{% endif %}
+{% if yedek and yedek.kotu and request.endpoint not in ('dashboard','istatistik') %}<div class="small text-danger text-center mt-4 mb-2">💾 {{yedek.metin}} Yedekleme çalışmıyor olabilir.</div>{% endif %}
 </main>
 <nav class="altmenu" aria-label="Ana menü">
   <a href="{{url_for('dashboard')}}" class="{{'on' if ep=='dashboard'}}"><span class="ik">🏠</span>Panel</a>
@@ -80,6 +82,7 @@ body{background:#f1f5f9}
 </div></div></div>
 
 <script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='hasar.js') }}?v=3" defer></script>
 <script>
 // data-confirm="Soru?" olan form/buton için büyük onay penceresi (tarayıcının küçük confirm kutusu yerine)
 (function(){

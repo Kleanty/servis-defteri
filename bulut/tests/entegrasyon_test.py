@@ -76,7 +76,7 @@ k('kayit_no çakışması dükkân dışına taşmaz', G({'plaka': '34XYZ111', '
 ta = get(a, '/eslesmeyen-kayitlar').get_data(as_text=True); tb = get(b, '/eslesmeyen-kayitlar').get_data(as_text=True)
 k('A dükkânı kendi bekleyenlerini görür', 'Kayıt no: K2' in ta and 'Kayıt no: C1' in ta)
 k('B dükkânı A\'nın bekleyenlerini görmez', 'Kayıt no: K2' not in tb and 'Kayıt no: C1' not in tb)
-k('menüde rozet yalnızca ilgili dükkânda', 'Dış sistem <span class="badge text-bg-danger">' in get(a, '/panel').get_data(as_text=True) and 'Dış sistem <span class="badge text-bg-danger">' not in get(b, '/panel').get_data(as_text=True))
+k('menüde rozet yalnızca ilgili dükkânda', '<span class="badge text-bg-danger">' in get(a, '/panel').get_data(as_text=True) and '<span class="badge text-bg-danger">' not in get(b, '/panel').get_data(as_text=True))
 k('B dükkânı A\'nın kaydını işleyemez', post(b, '/eslesmeyen-kayitlar/K2/yoksay', '/panel').status_code == 302 and dbx(ia).execute("select durum from entegrasyon_kayit where kayit_no='K2'").fetchone()[0] == 'beklemede')
 k('A dükkânı yoksay yapar', post(a, '/eslesmeyen-kayitlar/K2/yoksay', '/panel').status_code == 302 and dbx(ia).execute("select durum from entegrasyon_kayit where kayit_no='K2'").fetchone()[0] == 'yoksayildi')
 k('yeni iş emri olarak aç (yalnızca A\'da)', post(a, '/eslesmeyen-kayitlar/C1/yeni', '/panel').status_code == 302 and dbx(ia).execute("select count(*) from araclar where plaka='35ABC123'").fetchone()[0] == 1 and dbx(ib).execute("select count(*) from araclar where plaka='35ABC123'").fetchone()[0] == 0)

@@ -1,15 +1,15 @@
 {% extends 'base.html' %}{% block content %}
 <h4 class="mb-1">🔗 Dış sistemden gelenler</h4>
 <div class="small-muted mb-3">Muhasebe programı gibi dış sistemlerden gelen kayıtlar. Hiçbir şey kendiliğinden tahmin edilmez.</div>
-<div class="d-flex gap-1 p-1 mb-3 rounded-3" style="background:#e2e8f0">
-  <a class="btn flex-fill fw-bold {{ 'bg-white' if sekme=='bekleyen' else '' }}" href="{{url_for('eslesmeyen_kayitlar',sekme='bekleyen')}}">Karar bekleyen {% if liste %}<span class="badge text-bg-danger">{{liste|length}}</span>{% endif %}</a>
-  <a class="btn flex-fill fw-bold {{ 'bg-white' if sekme=='red' else '' }}" href="{{url_for('eslesmeyen_kayitlar',sekme='red')}}">Reddedilen {% if red %}<span class="badge text-bg-secondary">{{red|length}}</span>{% endif %}</a>
+<div class="d-flex gap-1 p-1 mb-3 rounded-4 sekme-grup">
+  <a class="btn flex-fill fw-bold py-3 {{ 'bg-white' if sekme=='bekleyen' else '' }}" href="{{url_for('eslesmeyen_kayitlar',sekme='bekleyen')}}">Karar bekleyen {% if liste %}<span class="badge text-bg-danger">{{liste|length}}</span>{% endif %}</a>
+  <a class="btn flex-fill fw-bold py-3 {{ 'bg-white' if sekme=='red' else '' }}" href="{{url_for('eslesmeyen_kayitlar',sekme='red')}}">Reddedilen {% if red %}<span class="badge text-bg-secondary">{{red|length}}</span>{% endif %}</a>
 </div>
 {% if sekme=='bekleyen' %}
 <div class="small-muted mb-3">Gelen kayıt tek bir açık iş emriyle güvenle eşleşemedi. Hangi iş emrine ait olduğunu sen seç.</div>
 {% for x in liste %}
-<div class="card shadow-sm mb-3"><div class="card-body">
-  <div class="d-flex justify-content-between flex-wrap gap-2"><div class="fs-5 fw-bold">{{x.plaka_goster}}{% if x.v.km %} · {{x.v.km}} km{% endif %}</div><div class="small-muted">{{x.zaman}}</div></div>
+<div class="card shadow-sm mb-3 kart-durum serit-warning"><div class="card-body">
+  <div class="d-flex justify-content-between flex-wrap gap-2"><div class="fs-4 fw-bold">{{x.plaka_goster}}{% if x.v.km %} · {{x.v.km}} km{% endif %}</div><div class="small-muted">{{x.zaman|zaman}}</div></div>
   <div class="text-danger small fw-semibold mb-2">{{x.neden}}</div>
   <div class="small mb-2">
     {% if x.v.ad %}<div>Müşteri: {{x.v.ad}}</div>{% endif %}
@@ -21,20 +21,20 @@
   {% for ad in x.adaylar %}
   <form method="post" action="{{url_for('eslesmeyen_islem',kayit_no=x.kayit_no,eylem='bagla')}}" class="mb-2">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="is_emri_id" value="{{ad.id}}">
-    <button class="btn btn-outline-primary w-100 text-start">Bu iş emrine bağla → #{{ad.id}} · {{(ad.gelis_at or '')[:16]}} · {{ad.giris_km or '-'}} km · {{ad.gelis_nedeni or 'işlem yazılmamış'}}</button>
+    <button class="btn btn-outline-primary w-100 text-start py-2">Bu iş emrine bağla → #{{ad.id}} · {{(ad.gelis_at or '')[:16]}} · {{ad.giris_km or '-'}} km · {{ad.gelis_nedeni or 'işlem yazılmamış'}}</button>
   </form>
   {% endfor %}
-  <div class="d-flex gap-2 flex-wrap">
-    <form method="post" action="{{url_for('eslesmeyen_islem',kayit_no=x.kayit_no,eylem='yeni')}}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-success" data-confirm="Yeni iş emri açılsın mı?">➕ Yeni iş emri olarak aç</button></form>
-    <form method="post" action="{{url_for('eslesmeyen_islem',kayit_no=x.kayit_no,eylem='yoksay')}}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-secondary">Yoksay</button></form>
+  <div class="d-grid gap-2" style="grid-template-columns:2fr 1fr">
+    <form method="post" action="{{url_for('eslesmeyen_islem',kayit_no=x.kayit_no,eylem='yeni')}}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-success w-100" data-confirm="Yeni iş emri açılsın mı?">➕ Yeni iş emri olarak aç</button></form>
+    <form method="post" action="{{url_for('eslesmeyen_islem',kayit_no=x.kayit_no,eylem='yoksay')}}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-secondary w-100">Yoksay</button></form>
   </div>
 </div></div>
 {% else %}<div class="alert alert-success">Bekleyen kayıt yok. 🎉</div>{% endfor %}
 {% else %}
 <div class="alert alert-warning small">Dış sistemin gönderdiği ama <b>kabul edilmeyen</b> istekler. Burada işlem yapılmaz: hatayı dış sistemde düzeltip yeniden gönderin. Telefon, adres ve e-posta gizlenir. Son 100 kayıt gösterilir.</div>
 {% for x in red %}
-<div class="card shadow-sm mb-3"><div class="card-body">
-  <div class="d-flex justify-content-between flex-wrap gap-2"><div class="fs-5 fw-bold">{{ x.plaka_goster or 'Plaka yok' }}{% if x.km %} · {{x.km}} km{% endif %}</div><div class="small-muted">{{x.zaman}}</div></div>
+<div class="card shadow-sm mb-3 kart-durum serit-danger"><div class="card-body">
+  <div class="d-flex justify-content-between flex-wrap gap-2"><div class="fs-4 fw-bold">{{ x.plaka_goster or 'Plaka yok' }}{% if x.km %} · {{x.km}} km{% endif %}</div><div class="small-muted">{{x.zaman|zaman}}</div></div>
   <div class="text-danger small fw-semibold mb-2">{{x.hata}}</div>
   <div class="small">
     {% if x.ad %}<div>Müşteri: {{x.ad}}</div>{% endif %}

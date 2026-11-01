@@ -55,6 +55,10 @@ Tek sunucuda birden fazla dükkân: her dükkân **kendi kullanıcı adı ve şi
 |---|---|
 | ![Cihaz adı](docs/screenshots/bulut/14-cihaz-adi.png) | ![Hareketler](docs/screenshots/bulut/15-hareketler.png) |
 
+| Hasar haritası | Parçaya dokununca | İş emri kartı |
+|---|---|---|
+| ![Hasar haritası](docs/screenshots/bulut/20-hasar-haritasi.png) | ![Hasar paneli](docs/screenshots/bulut/21-hasar-paneli.png) | ![Hasar kartı](docs/screenshots/bulut/22-hasar-is-emri-karti.png) |
+
 ## Genel işleyiş
 
 ```
@@ -73,11 +77,12 @@ Araç gelir ──► Plaka + giriş km ──► Araç/müşteri otomatik bulun
 1. **Vitrin sayfası (`/`)** – Herkese açık tanıtım: açık/kapalı rozeti, ara / WhatsApp / yol tarifi. `.env` ile ayarlanır.
 2. **Usta paneli** – Şifre korumalı: açık işler, müşteriler, araçlar, istatistik.
 3. **QR servis kartı (`/arac/<token>`)** – Araca özel, tahmin edilemez adres. Müşteri geçmişi görür (kişisel bilgiler maskeli); usta girişliyse Ara / Haber Et / Yeni İş Emri çubuğu çıkar.
-4. **Etiket yazdırma** – 58×40 mm yatay QR etiketi, USB TSPL termal yazıcıya tek dokunuşla (Xprinter XP-470B). Sunucu evde, yazıcı dükkânda ise telefondan Bluetooth (BLE) ile de basılabilir (Android Chrome + HTTPS, bkz. `docs/YAZICI.md`). Bulut sürümünde yazıcı dükkân bilgisayarında USB ile takılıysa küçük bir **yazdırma ajanı** etiketi sunucudan alıp basar.
+4. **Etiket yazdırma** – 58×40 mm yatay QR etiketi, USB TSPL termal yazıcıya tek dokunuşla (Xprinter XP-470B). Windows ve Linux sürümlerinde yazıcı bilgisayara USB ile takılıdır (bkz. `docs/YAZICI.md`). Bulut sürümünde sunucu USB'ye yazmaz: etiket dükkândaki telefondan Bluetooth (BLE) ile ya da dükkân bilgisayarındaki küçük **yazdırma ajanı** üzerinden basılır.
 
 ## Özellikler
 
 - Tek ekranda **hızlı iş emri** (plaka biçimi doğrulama, araç/müşteri otomatik bulma)
+- **Hasar haritası** (isteğe bağlı): iş emrinde araç şemasında hasarlı parçaya dokun → çizik / göçük / kırık-çatlak ve hafif / orta / ağır seç. 19 parça (kapılar, çamurluklar, tamponlar, kaput, tavan, camlar ve 4 far). Notun altında kapalı bir düğme olarak durur, sonradan düzenlenebilir; iş emri kartında yalnızca "Hasar · N parça" düğmesi görünür. Herkese açık QR sayfasında gösterilmez
 - **İşlem seçici**: sık yapılanlar öğrenilir, kategoriler, kendi işlemini ekleme ("Eklediklerim")
 - Durum akışı: Beklemede → Devam Ediyor → Tamamlandı (araç teslim edilince)
 - Para takibi bilinçli olarak yoktur; yalnızca servis kaydı tutulur
@@ -97,13 +102,15 @@ Araç gelir ──► Plaka + giriş km ──► Araç/müşteri otomatik bulun
 | ![QR usta](docs/screenshots/windows/10-qr-usta.png) <br> QR kartı (usta girişli) | ![Etiket](docs/screenshots/windows/11-etiket-ekrani.png) <br> Etiket ekranı | ![İstatistik](docs/screenshots/windows/12-istatistik.png) <br> İstatistik |
 | ![Düzenle](docs/screenshots/windows/13-is-emri-duzenle.png) <br> İş emri düzenle | ![Eklediklerim](docs/screenshots/windows/15-eklediklerim.png) <br> Eklediklerim | ![Dışa aktar](docs/screenshots/windows/16-disa-aktar.png) <br> Dışa aktarma |
 | ![Dış sistem](docs/screenshots/windows/17-eslesmeyen-kayitlar.png) <br> Dış sistem: karar bekleyen kayıtlar | ![Cihaz adı](docs/screenshots/windows/18-cihaz-adi.png) <br> Bu cihaza ad ver | ![Hareketler](docs/screenshots/windows/19-hareketler.png) <br> Hareketler (hangi cihaz ne yaptı) |
-| ![Reddedilen](docs/screenshots/windows/20-dis-sistem-reddedilen.png) <br> Dış sistem: reddedilen istekler | | |
+| ![Reddedilen](docs/screenshots/windows/20-dis-sistem-reddedilen.png) <br> Dış sistem: reddedilen istekler | ![Hasar haritası](docs/screenshots/windows/21-hasar-haritasi.png) <br> Hasar haritası | ![Hasar paneli](docs/screenshots/windows/22-hasar-paneli.png) <br> Parçaya dokununca panel |
+| ![Hasar kartı](docs/screenshots/windows/23-hasar-is-emri-karti.png) <br> İş emri kartında "Hasar · 3 parça" | | |
 
 Masaüstü görünümü: [14-masaustu-is-emirleri.png](docs/screenshots/windows/14-masaustu-is-emirleri.png) · Linux (yeşil tema; cihaz adı ve hareketler dahil) görüntüleri: [`docs/screenshots/linux/`](docs/screenshots/linux)
 
 | Linux (yeşil) | | |
 |---|---|---|
 | ![Panel](docs/screenshots/linux/03-panel.png) | ![İş emirleri](docs/screenshots/linux/06-is-emirleri.png) | ![Etiket](docs/screenshots/linux/11-etiket-ekrani.png) |
+| ![Hasar haritası](docs/screenshots/linux/21-hasar-haritasi.png) | ![Hasar paneli](docs/screenshots/linux/22-hasar-paneli.png) | ![Hasar kartı](docs/screenshots/linux/23-hasar-is-emri-karti.png) |
 
 > Ekran görüntülerindeki tüm isimler, plakalar ve telefonlar uydurmadır.
 
@@ -146,7 +153,7 @@ Kullanım izni, soru veya iş birliği için: **ahmet.taner.2002@hotmail.com**
 
 **Servis Defteri** ("Service Ledger") is a lightweight, self-hosted job-card and service-history app for **small independent auto repair shops**.
 A mechanic opens a work order from a phone in ~10 seconds (only **plate and entry mileage are required**), tracks status, sends WhatsApp
-notifications and hands the customer a **QR service card** (plus a printable 58×40 mm thermal label) showing the vehicle's service history with masked personal data.
+notifications and hands the customer a **QR service card** (plus a printable 58×40 mm thermal label) showing the vehicle's service history with masked personal data. An optional tap-to-mark **damage map** (19 parts, scratch / dent / crack, light / medium / heavy) can be added to each work order; it is not shown on the public QR page.
 
 Three self-contained packages: [`windows/`](windows) (one-click installer, scheduled task, USB/Google Drive backup), [`linux/`](linux) (systemd, Raspberry Pi) and [`bulut/`](bulut) (multi-shop: one internet-facing Linux server, each shop signs in with its own username/password and gets a fully separate database; admin creates accounts; labels are printed from the shop's phone over Bluetooth LE, or from the shop PC's USB printer via a small outbound-only print agent).
 Stack: Flask 3, Waitress, SQLite, Jinja2, Bootstrap 5. UI language: Turkish.

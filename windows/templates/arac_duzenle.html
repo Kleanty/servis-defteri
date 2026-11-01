@@ -2,21 +2,21 @@
 <h4>🚗 Araç Düzenle</h4>
 <form method="post" class="card p-3" autocomplete="off">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <label class="form-label">Müşteri</label>
-  <select class="form-select mb-2" name="musteri_id" required>{% for m in musteri_listesi %}<option value="{{m.id}}" {% if m.id==a.musteri_id %}selected{% endif %}>{{m.ad_soyad}}</option>{% endfor %}</select>
+  <label class="form-label" for="a_musteri">Müşteri</label>
+  <select class="form-select mb-2" id="a_musteri" name="musteri_id" required>{% for m in musteri_listesi %}<option value="{{m.id}}" {% if m.id==a.musteri_id %}selected{% endif %}>{{m.ad_soyad}}</option>{% endfor %}</select>
   <div class="row g-2">
-    <div class="col-12 col-md-4"><label class="form-label">Plaka</label>
+    <div class="col-12 col-md-4"><label class="form-label" for="plaka-alan">Plaka</label>
       <input class="form-control fw-bold" id="plaka-alan" name="plaka" value="{{a.plaka|plaka_goster}}" required maxlength="14" autocapitalize="characters" spellcheck="false">
       <div class="form-check mt-1"><input class="form-check-input" type="checkbox" name="ozel_plaka" value="1" id="ozel-alan"><label class="form-check-label small-muted" for="ozel-alan">Özel / yabancı plaka</label></div></div>
     <div class="col-6 col-md-4"><label class="form-label">Marka</label>{{ marka_sec(a.marka or '') }}</div>
-    <div class="col-6 col-md-4"><label class="form-label">Model</label><input class="form-control" name="model" value="{{a.model or ''}}" maxlength="40"></div>
-    <div class="col-4 col-md-3"><label class="form-label">Model yılı</label>{{ yil_sec(a.model_yili or '') }}</div>
+    <div class="col-6 col-md-4"><label class="form-label" for="a_model">Model</label><input class="form-control" id="a_model" name="model" value="{{a.model or ''}}" maxlength="40"></div>
+    <div class="col-6 col-md-3"><label class="form-label">Model yılı</label>{{ yil_sec(a.model_yili or '') }}</div>
     <div class="col-6 col-md-3"><label class="form-label">Yakıt</label>{{ yakit_sec(a.yakit_tipi or '') }}</div>
     <div class="col-6 col-md-3"><label class="form-label">Şanzıman</label>{{ sanziman_sec(a.sanziman or '') }}</div>
-    <div class="col-12 col-md-4"><label class="form-label">Renk</label><input class="form-control" name="renk" value="{{a.renk or ''}}" maxlength="30"></div>
+    <div class="col-6 col-md-3"><label class="form-label" for="a_renk">Renk</label><input class="form-control" id="a_renk" name="renk" placeholder="Örn: Beyaz" value="{{a.renk or ''}}" maxlength="30"></div>
   </div>
   <label class="form-label mt-2" for="a_notlar">Not</label>
-  <textarea class="form-control mb-2" id="a_notlar" name="notlar" rows="2" placeholder="Not (isteğe bağlı)">{{a.notlar or ''}}</textarea>
+  <textarea class="form-control mb-2" id="a_notlar" name="notlar" rows="2" placeholder="Not">{{a.notlar or ''}}</textarea>
   <div class="small-muted">QR kimliği değişmez. Oluşturma: {{a.olusturuldu_at|zaman}} · Son düzenleme: {{a.guncellendi_at|zaman}}</div>
   <div class="d-flex gap-2 mt-2"><button class="btn btn-primary btn-lg flex-fill">Kaydet</button><a class="btn btn-outline-secondary btn-lg" href="{{url_for('araclar')}}">Vazgeç</a></div>
 </form>

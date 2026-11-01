@@ -19,7 +19,7 @@
 <div class="tab-pane fade show active" id="ozet">
   <div class="row g-3 mb-3">
     <div class="col-4"><div class="card text-center shadow-sm border-primary h-100"><div class="card-body px-1"><div class="kart-sayi text-primary">{{gelen}}</div><div class="fw-semibold">Bugün gelen</div></div></div></div>
-    <div class="col-4"><div class="card text-center shadow-sm border-success h-100"><div class="card-body px-1"><div class="kart-sayi text-success">{{tamam}}</div><div class="fw-semibold">Bugün tamamlanan</div></div></div></div>
+    <div class="col-4"><div class="card text-center shadow-sm border-success h-100"><div class="card-body px-1"><div class="kart-sayi text-success">{{tamam}}</div><div class="fw-semibold">Bugün biten</div></div></div></div>
     <div class="col-4"><div class="card text-center shadow-sm border-warning h-100"><div class="card-body px-1"><div class="kart-sayi text-warning">{{acik_toplam}}</div><div class="fw-semibold">Şu an açık iş</div><div class="small-muted">Beklemede {{acik.get('Beklemede',0)}} · Devam {{acik.get('Devam Ediyor',0)}}</div></div></div></div>
   </div>
 
@@ -33,9 +33,9 @@
 
   <div class="card shadow-sm"><div class="card-body">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-      <h6 class="mb-0">Dönem</h6>
-      <div class="btn-group btn-group-sm" role="group">
-        {% for k,e in [('bugun','Bugün'),('7','Son 7 gün'),('30','Son 30 gün'),('ay','Bu ay')] %}<a class="btn {{ 'btn-primary' if donem==k else 'btn-outline-primary' }}" href="{{url_for('istatistik',donem=k)}}">{{e}}</a>{% endfor %}
+      <h5 class="h6 mb-0">Dönem</h5>
+      <div class="btn-group donem-grup w-100" role="group">
+        {% for k,e in [('bugun','Bugün'),('7','7 gün'),('30','30 gün'),('ay','Bu ay')] %}<a class="btn {{ 'btn-primary' if donem==k else 'btn-outline-primary' }}" href="{{url_for('istatistik',donem=k)}}">{{e}}</a>{% endfor %}
       </div>
     </div>
     <div class="row g-2 mb-2 text-center"><div class="col-6"><div class="fs-2 fw-bold text-primary">{{d_gelen}}</div><div class="small-muted">gelen araç</div></div><div class="col-6"><div class="fs-2 fw-bold text-success">{{d_tamam}}</div><div class="small-muted">tamamlanan</div></div></div>
@@ -60,6 +60,16 @@
     {% else %}<div class="card-body text-muted">Şu an hatırlatılacak araç yok.</div>{% endif %}
   </div>
 </div>
+</div>
+
+<div id="alt" class="mt-4 pt-3 border-top">
+  <div class="small-muted text-center">Toplam: {{toplam[0]}} müşteri · {{toplam[1]}} araç · {{toplam[2]}} iş emri</div>
+  <div class="small-muted text-center mt-1 {{ 'text-danger fw-semibold' if yedek.kotu else '' }}">{{'⚠️' if yedek.kotu else '💾'}} {{yedek.metin}}{% if yedek.kotu %} Sunucu yedeği gecikmiş olabilir; yöneticiye haber ver.{% endif %}</div>
+  <div class="row g-2 mt-2 mb-3">
+    <div class="col-6"><a class="btn btn-outline-secondary w-100" href="{{url_for('silinenler')}}">🗑️ Silinenler</a></div>
+    <div class="col-6"><a class="btn btn-outline-secondary w-100" href="{{url_for('disa_aktar')}}">📥 Veri, yedek, şifre</a></div>
+    <div class="col-12"><form method="post" action="{{url_for('cikis_hepsi')}}" data-confirm="Tüm telefonlardan ve bilgisayarlardan çıkış yapılsın mı? Herkes şifreyle yeniden girer."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-danger w-100">🔒 Tüm cihazlardan çıkış</button></form></div>
+  </div>
 </div>
 {% endblock %}
 {% block scripts %}<script>

@@ -97,7 +97,7 @@ k('her dükkân kendi klasörüne yedeklendi', len([x for x in os.listdir(ya) if
 k('hesap listesi de yedeklendi', len(os.listdir('data/yonetim_yedek')) == 1)
 yd = os.path.join(ya, [x for x in os.listdir(ya) if x.startswith('servis_')][0])
 k('A’nın yedeğinde yalnız A verisi', sqlite3.connect(yd).execute('select count(*) from musteriler').fetchone()[0] == 1 and sqlite3.connect(yd).execute("select count(*) from musteriler where ad_soyad like '%mehmet%'").fetchone()[0] == 0)
-k('panelde "Son yedek: az önce"', 'Son yedek: az önce' in get(a, '/panel').get_data(as_text=True))
+k('istatistikte "Son yedek: az önce"', 'Son yedek: az önce' in get(a, '/istatistik').get_data(as_text=True))
 # A verisini boz → geri yükle
 da.execute('delete from is_emirleri'); da.execute('delete from araclar'); da.execute('delete from musteriler'); da.commit(); da.close()
 r = subprocess.run([sys.executable, 'scripts/geri_yukle.py', 'ahmet-oto', yd, '--evet'], capture_output=True, text=True); k('geri_yukle.py çalışır: ' + r.stdout[-150:] + r.stderr[-150:], r.returncode == 0)

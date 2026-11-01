@@ -57,6 +57,9 @@ def main():
     P(f'/is-emirleri/durum/{son[2]["id"]}', durum='Devam Ediyor'); P(f'/is-emirleri/durum/{son[0]["id"]}', durum='Devam Ediyor')
     # bugün bir iş teslim
     P(f'/is-emirleri/durum/{son[3]["id"]}', durum='Tamamlandı')
+    # örnek hasar kayıtları (hasar haritası ekran görüntüleri için): iki açık iş emrine
+    db.execute('UPDATE is_emirleri SET hasar=? WHERE id=?', ('{"kaput":["gocuk","orta"],"sag_on_kapi":["cizik","hafif"],"sol_arka_camurluk":["kirik","agir"]}', son[0]['id']))
+    db.execute('UPDATE is_emirleri SET hasar=? WHERE id=?', ('{"sol_on_far":["kirik","orta"],"tavan":["cizik","hafif"]}', son[2]['id'])); db.commit()
     print('Demo verisi eklendi: 8 müşteri, 8 araç,', db.execute('SELECT COUNT(*) FROM is_emirleri').fetchone()[0], 'iş emri.')
 
 if __name__ == '__main__':

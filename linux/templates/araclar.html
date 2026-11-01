@@ -33,12 +33,12 @@
     <div><div class="fs-3 fw-bold lh-1 text-nowrap">{{a.plaka|plaka_goster}}</div><div class="fw-semibold mt-1">{{a.ad_soyad}}</div>
     {% set bilgi=[] %}{% if a.marka or a.model %}{% set _=bilgi.append(((a.marka or '')~' '~(a.model or ''))|trim) %}{% endif %}{% if a.model_yili %}{% set _=bilgi.append(a.model_yili|string) %}{% endif %}{% if a.yakit_tipi %}{% set _=bilgi.append(a.yakit_tipi) %}{% endif %}{% if a.kilometre %}{% set _=bilgi.append('{:,}'.format(a.kilometre).replace(',','.')~' km') %}{% endif %}
     <div class="small-muted">{{ bilgi|join(' · ') if bilgi else 'Araç bilgisi girilmemiş' }}</div></div>
-    <div class="d-flex gap-2 flex-wrap justify-content-end"><a class="btn-mini" href="{{url_for('arac_qr',arac_id=a.id)}}">🏷️ Etiket</a><a class="btn-mini" href="{{url_for('arac_duzenle',arac_id=a.id)}}">✏️ Düzenle</a></div>
   </div>
   <div class="d-grid gap-2 mt-3" style="grid-template-columns:{{ '3fr 1fr 1fr' if a.telefon|tel_ara else '1fr' }}">
     <a class="btn btn-amber fw-bold" style="min-height:48px" href="{{url_for('is_emirleri',yeni=a.plaka)}}#yeni">📋 İş Emri Aç</a>
     {% if a.telefon|tel_ara %}<a class="btn btn-outline-primary" href="{{a.telefon|tel_ara}}" aria-label="Ara">📞</a><a class="btn btn-outline-success" target="_blank" rel="noopener" href="{{a.telefon|wa_tel}}" aria-label="WhatsApp">💬</a>{% else %}<span></span><span></span>{% endif %}
   </div>
+  <div class="d-flex gap-2 mt-2"><a class="btn-mini flex-fill justify-content-center" href="{{url_for('arac_qr',arac_id=a.id)}}">🏷️ Etiket</a><a class="btn-mini flex-fill justify-content-center" href="{{url_for('arac_duzenle',arac_id=a.id)}}">✏️ Düzenle</a></div>
   {% if not musteri %}<a class="btn btn-outline-primary w-100 mt-2" style="min-height:46px;border-radius:12px" href="{{url_for('musteri_duzenle',musteri_id=a.musteri_id)}}">👤 Müşteri Bilgilerine Git</a>{% endif %}
 </div></div></div>
 {% else %}<div class="col-12 text-center text-muted py-5 fs-5">{{ 'Bu müşterinin kayıtlı aracı yok. Yukarıdan araç ekleyebilirsin.' if musteri else 'Araç yok.' }}</div>{% endfor %}</div>
@@ -49,7 +49,8 @@
 <a class="list-group-item list-group-item-action py-3" href="{{url_for('is_emri_duzenle',is_emri_id=i.id,geri=url_for('araclar',musteri=musteri.id))}}">
   <div class="d-flex justify-content-between align-items-start gap-2"><span><b class="fs-5">{{i.plaka|plaka_goster}}</b> <span class="small-muted ms-1">{{i.gelis_at|zaman}}{% if i.giris_km %} · {{'{:,}'.format(i.giris_km).replace(',','.')}} km{% endif %}</span></span>
   <span class="badge {{ 'text-bg-warning' if i.durum!='Tamamlandı' else 'text-bg-success' }}">{{i.durum}}</span></div>
-  <div class="mt-1">{{i.yapilan_islem or i.gelis_nedeni or 'İşlem belirtilmemiş'}}</div></a>
+  <div class="mt-1">{{i.yapilan_islem or i.gelis_nedeni or 'İşlem belirtilmemiş'}}</div>
+  {% set hs=i.hasar|hasar_liste %}{% if hs %}<span class="hasar-rozet mt-2">🚗 Hasar · {{hs|length}} parça</span>{% endif %}</a>
 {% else %}<div class="list-group-item text-muted">Henüz iş emri yok.</div>{% endfor %}</div>
 {% endif %}
 {% endblock %}

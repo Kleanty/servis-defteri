@@ -16,7 +16,7 @@
     <a class="btn btn-amber fw-bold" href="{{url_for('is_emirleri',yeni=a.plaka)}}#yeni">📋 İş Emri Aç</a>
     {% if a.telefon|tel_ara %}<a class="btn btn-outline-primary" href="{{a.telefon|tel_ara}}" aria-label="Ara">📞</a><a class="btn btn-outline-success" target="_blank" rel="noopener" href="{{a.telefon|wa_tel}}" aria-label="WhatsApp">💬</a>{% else %}<span></span><span></span>{% endif %}
   </div>
-  <a class="small d-inline-block mt-2" href="{{url_for('arac_duzenle',arac_id=a.id)}}">Aracı düzenle</a>
+  <a class="btn btn-outline-secondary w-100 mt-2" href="{{url_for('arac_duzenle',arac_id=a.id)}}">✏️ Aracı düzenle</a>
 </div></div></div>{% endfor %}</div>{% endif %}
 
 {% if ms %}<h5 class="mb-2">👤 Müşteriler</h5>

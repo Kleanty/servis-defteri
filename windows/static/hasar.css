@@ -1,0 +1,50 @@
+/* Hasar haritası görünümü (iş emri formu, iş emri kartı, araç sayfası). */
+:root{--marka-rgb:24,92,150;--marka-acik:#e6f0fa;--marka-yazi:#0f3a63;--yazi:#1e293b;--cizgi:#e3e9f0;--marka:#185c96;--golge:0 1px 2px rgba(15,23,42,.05),0 6px 18px rgba(15,23,42,.06)}
+/* ===== hasar haritası ===== */
+.hasar-kutu{background:#fff;border:1px solid var(--cizgi);border-radius:20px;padding:1rem;box-shadow:var(--golge)}
+.hasar-svg{width:100%;max-width:290px;display:block;margin:.4rem auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.hasar-svg .govde{fill:#f8fafc;stroke:#e2e8f0;stroke-width:2}
+.hasar-svg .tekerler rect{fill:#aab6c5}
+.hasar-svg .parca path{fill:#e7edf4;stroke:#b4c1d1;stroke-width:2;stroke-linejoin:round;transition:fill .15s}
+.hasar-svg.duz .parca{cursor:pointer;outline:none}
+.hasar-svg.duz .parca:hover path{fill:#d6e0ec}
+.hasar-svg .parca.s-hafif path{fill:#fde68a;stroke:#d9a400}
+.hasar-svg .parca.s-orta path{fill:#fb923c;stroke:#c2410c}
+.hasar-svg .parca.s-agir path{fill:#ef4444;stroke:#991b1b}
+.hasar-svg .parca.secili path{stroke:#141615;stroke-width:4}
+.hasar-svg .parca:focus-visible path{stroke:var(--marka);stroke-width:4}
+.hasar-svg .hrf{font:700 22px system-ui,sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none;fill:#3b2a00}
+.hasar-svg .s-orta .hrf,.hasar-svg .s-agir .hrf{fill:#fff}
+.hasar-svg .etk{font:700 11px system-ui,sans-serif;fill:#64748b;letter-spacing:.12em}
+.hasar-liste li{margin-top:.4rem}
+.hasar-satir{display:flex;align-items:center;gap:.65rem;width:100%;min-height:48px;text-align:left;background:#f8fafc;border:1px solid var(--cizgi);border-radius:14px;padding:.5rem .9rem;font-weight:600;color:var(--yazi)}
+.nokta{display:inline-block;width:14px;height:14px;border-radius:50%;background:#cbd5e1;flex:none;margin-right:.1rem}
+.nokta.s-hafif{background:#fbbf24}.nokta.s-orta{background:#f97316}.nokta.s-agir{background:#dc2626}
+.hasar-panel{position:fixed;inset:0;z-index:1080;display:flex;align-items:flex-end;justify-content:center}
+.hasar-panel[hidden]{display:none}
+.hasar-perde{position:absolute;inset:0;background:rgba(15,23,42,.38)}
+.hasar-sheet{position:relative;background:#fff;width:100%;max-width:520px;border-radius:24px 24px 0 0;padding:1.1rem 1.1rem calc(1.1rem + env(safe-area-inset-bottom));box-shadow:0 -10px 34px rgba(15,23,42,.22)}
+.sec-grup{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sec-btn{min-height:56px;border-radius:14px;border:2px solid #dbe3ec;background:#fff;font-weight:600;color:var(--yazi);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.15;padding:6px 4px;font-size:.95rem}
+.sec-btn .harf{font-size:1.15rem;font-weight:800}
+.sec-btn[aria-pressed="true"]{border-color:var(--marka);background:var(--marka-acik);color:var(--marka-yazi)}
+.sec-btn.sid-hafif[aria-pressed="true"]{border-color:#d9a400;background:#fef3c7;color:#6b4e00}
+.sec-btn.sid-orta[aria-pressed="true"]{border-color:#c2410c;background:#ffedd5;color:#7c2d12}
+.sec-btn.sid-agir[aria-pressed="true"]{border-color:#991b1b;background:#fee2e2;color:#7f1d1d}
+.hasar-goster>summary{list-style:none}.hasar-goster>summary::-webkit-details-marker{display:none}
+.hasar-rozet{display:inline-block;background:#fff3e0;border:1px solid #fdba74;color:#7c2d12;border-radius:99px;padding:.3rem .8rem;font-size:.88rem;font-weight:700}
+.hasar-ic{margin-top:.6rem;padding:.8rem;background:#fff;border:1px solid var(--cizgi);border-radius:16px}
+.hasar-ic .hasar-svg{max-width:180px}
+.hasar-ic li{display:flex;align-items:center;gap:.5rem;margin-top:.3rem;font-size:.92rem}.hasar-kutu,.hasar-ic{max-width:100%;overflow:hidden}
+
+/* kapalı bölüm düğmesi (formlarda) */
+.hasar-ac>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-height:52px;padding:.6rem 1rem;border:1.5px dashed #b9c6d5;border-radius:14px;background:#fff;font-weight:600;color:#334155;cursor:pointer}
+.hasar-ac>summary::-webkit-details-marker{display:none}
+.hasar-ac>summary.var{border-style:solid;border-color:#fdba74;background:#fff3e0;color:#7c2d12}
+.hasar-ac>summary .ok{transition:transform .15s}.hasar-ac[open]>summary .ok{transform:rotate(180deg)}
+button.hasar-rozet{border:1px solid #fdba74;cursor:pointer;min-height:40px}
+.hasar-oku .hasar-svg{max-width:240px}
+.hasar-oku-satir{display:flex;align-items:center;gap:.5rem;margin-top:.35rem}
+.hasar-yan{flex:none;display:flex}
+.hasar-yan .hasar-rozet.hasar-kisa{min-height:44px;padding:.3rem .85rem;border-radius:14px;font-size:1rem}
+a .hasar-rozet{display:inline-block}

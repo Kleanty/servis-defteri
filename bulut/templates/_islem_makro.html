@@ -1,8 +1,8 @@
 {# Ortak işlem seçici: sık kullanılanlar, seçilen etiketler, TEK arama kutusu (yazdıkça liste süzülür), kapalı kategoriler, "listeye ekle".
    Kullanım: {{ islem_secici('gelis_nedeni', deger, 'Ne yapılacak?', sik, ozel, kategoriler, ekle_url, csrf) }} ; sayfa sonunda {% include '_islem_js.html' %} #}
-{% macro islem_secici(ad, deger, baslik, sik, ozel, kategoriler, ekle_url, csrf, ipucu='Yaz veya listeden seç: balata, akü, klima…') %}
+{% macro islem_secici(ad, deger, baslik, sik, ozel, kategoriler, ekle_url, csrf, ipucu='Yaz veya seç: balata, akü…') %}
 <div class="islem-secici" data-islem-secici data-ekle="{{ekle_url}}" data-csrf="{{csrf}}">
-  <label class="form-label fw-semibold mt-3" for="{{ad}}">{{baslik}} <span class="small-muted fw-normal">(dokunarak seç, istersen yaz)</span></label>
+  <label class="form-label fw-semibold mt-3" for="{{ad}}">{{baslik}}</label>
   <div class="sik-serit d-flex flex-wrap gap-2 mb-2">{% for c in sik %}<button type="button" class="btn btn-outline-secondary chip" data-chip="{{c}}" aria-pressed="false">{{c}}</button>{% endfor %}</div>
   <div class="secilen d-flex flex-wrap gap-2 mb-2 d-none" aria-live="polite"></div>
   <input id="{{ad}}" name="{{ad}}" class="form-control form-control-lg is-input" value="{{deger or ''}}" maxlength="500" placeholder="{{ipucu}}" autocomplete="off" enterkeyhint="done">
