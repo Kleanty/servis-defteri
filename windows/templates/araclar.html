@@ -6,7 +6,7 @@
 </div></div>
 <h4 class="mb-3">🚗 Araçları <span class="small-muted fw-normal">({{kayitlar|length}})</span></h4>
 {% else %}<h4 class="mb-3">🚗 Araçlar</h4>
-<form class="mb-3"><div class="input-group input-group-lg"><input class="form-control" name="q" value="{{q}}" placeholder="🔍 Plaka / müşteri / marka ara" autocomplete="off" aria-label="Plaka / müşteri / marka ara"><button class="btn btn-primary px-4">Ara</button></div></form>{% endif %}
+<form class="mb-3"><div class="input-group input-group-lg"><input class="form-control" name="q" value="{{q}}" placeholder="🔍 Plaka / müşteri ara" autocomplete="off" aria-label="Plaka / müşteri / marka ara"><button class="btn btn-primary px-4">Ara</button></div></form>{% endif %}
 
 <details class="card mb-4" id="ekle" {% if musteri and not kayitlar %}open{% endif %}><summary class="btn btn-outline-primary btn-lg text-start">➕ Yeni araç kaydet</summary><div class="p-3"><form method="post" action="{{url_for('arac_ekle')}}" autocomplete="off">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

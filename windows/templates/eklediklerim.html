@@ -5,7 +5,7 @@
 <form method="post" action="{{url_for('eklediklerim_ekle')}}" class="mb-4" autocomplete="off">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <div class="input-group input-group-lg">
-    <input class="form-control" name="ad" maxlength="200" placeholder="Örn: Lpg tank değişimi, Egzoz kaynağı" enterkeyhint="done" autofocus aria-label="Örn: Lpg tank değişimi, Egzoz kaynağı">
+    <input class="form-control" name="ad" maxlength="200" placeholder="Örn: Lpg tank değişimi" enterkeyhint="done" autofocus aria-label="Örn: Lpg tank değişimi, Egzoz kaynağı">
     <button class="btn btn-primary px-4 fw-bold">➕ Ekle</button>
   </div>
 </form>

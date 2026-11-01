@@ -9,7 +9,7 @@
 <div class="small-muted mb-3">Gelen kayıt tek bir açık iş emriyle güvenle eşleşemedi. Hangi iş emrine ait olduğunu sen seç.</div>
 {% for x in liste %}
 <div class="card shadow-sm mb-3 kart-durum serit-warning"><div class="card-body">
-  <div class="d-flex justify-content-between flex-wrap gap-2"><div class="fs-4 fw-bold">{{x.plaka_goster}}{% if x.v.km %} · {{x.v.km}} km{% endif %}</div><div class="small-muted">{{x.zaman|zaman}}</div></div>
+  <div class="d-flex justify-content-between flex-wrap gap-2"><div class="fs-4 fw-bold">{{x.plaka_goster}}{% if x.v.km %} · {{ '{:,}'.format(x.v.km).replace(',','.') if x.v.km is number else x.v.km }} km{% endif %}</div><div class="small-muted">{{x.zaman|zaman}}</div></div>
   <div class="text-danger small fw-semibold mb-2">{{x.neden}}</div>
   <div class="small mb-2">
     {% if x.v.ad %}<div>Müşteri: {{x.v.ad}}</div>{% endif %}
@@ -25,7 +25,7 @@
   </form>
   {% endfor %}
   <div class="d-grid gap-2" style="grid-template-columns:2fr 1fr">
-    <form method="post" action="{{url_for('eslesmeyen_islem',kayit_no=x.kayit_no,eylem='yeni')}}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-success w-100" data-confirm="Yeni iş emri açılsın mı?">➕ Yeni iş emri olarak aç</button></form>
+    <form method="post" action="{{url_for('eslesmeyen_islem',kayit_no=x.kayit_no,eylem='yeni')}}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-success w-100" data-confirm="Yeni iş emri açılsın mı?">➕ Yeni iş emri aç</button></form>
     <form method="post" action="{{url_for('eslesmeyen_islem',kayit_no=x.kayit_no,eylem='yoksay')}}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-secondary w-100">Yoksay</button></form>
   </div>
 </div></div>
@@ -34,7 +34,7 @@
 <div class="alert alert-warning small">Dış sistemin gönderdiği ama <b>kabul edilmeyen</b> istekler. Burada işlem yapılmaz: hatayı dış sistemde düzeltip yeniden gönderin. Telefon, adres ve e-posta gizlenir. Son 100 kayıt gösterilir.</div>
 {% for x in red %}
 <div class="card shadow-sm mb-3 kart-durum serit-danger"><div class="card-body">
-  <div class="d-flex justify-content-between flex-wrap gap-2"><div class="fs-4 fw-bold">{{ x.plaka_goster or 'Plaka yok' }}{% if x.km %} · {{x.km}} km{% endif %}</div><div class="small-muted">{{x.zaman|zaman}}</div></div>
+  <div class="d-flex justify-content-between flex-wrap gap-2"><div class="fs-4 fw-bold">{{ x.plaka_goster or 'Plaka yok' }}{% if x.km %} · {{ '{:,}'.format(x.km).replace(',','.') if x.km is number else x.km }} km{% endif %}</div><div class="small-muted">{{x.zaman|zaman}}</div></div>
   <div class="text-danger small fw-semibold mb-2">{{x.hata}}</div>
   <div class="small">
     {% if x.ad %}<div>Müşteri: {{x.ad}}</div>{% endif %}
