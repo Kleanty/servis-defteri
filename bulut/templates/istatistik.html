@@ -20,7 +20,7 @@
   <div class="row g-3 mb-3">
     <div class="col-4"><div class="card text-center shadow-sm border-primary h-100"><div class="card-body px-1"><div class="kart-sayi text-primary">{{gelen}}</div><div class="fw-semibold">Bugün gelen</div></div></div></div>
     <div class="col-4"><div class="card text-center shadow-sm border-success h-100"><div class="card-body px-1"><div class="kart-sayi text-success">{{tamam}}</div><div class="fw-semibold">Bugün biten</div></div></div></div>
-    <div class="col-4"><div class="card text-center shadow-sm border-warning h-100"><div class="card-body px-1"><div class="kart-sayi text-warning">{{acik_toplam}}</div><div class="fw-semibold">Şu an açık iş</div><div class="small-muted">Beklemede {{acik.get('Beklemede',0)}} · Devam {{acik.get('Devam Ediyor',0)}}</div></div></div></div>
+    <div class="col-4"><div class="card text-center shadow-sm border-devam h-100"><div class="card-body px-1"><div class="kart-sayi text-devam">{{acik_toplam}}</div><div class="fw-semibold">Şu an açık iş</div><div class="small-muted">Beklemede {{acik.get('Beklemede',0)}} · Devam {{acik.get('Devam Ediyor',0)}}</div></div></div></div>
   </div>
 
   {% if bekleyen %}

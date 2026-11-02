@@ -99,3 +99,12 @@ a.small.d-inline-block{padding:.6rem .25rem}
 .alan-hata{background:#fdecee;color:#9b1c2b;border-left:5px solid #b02a37;border-radius:10px;padding:.55rem .8rem;margin-top:.5rem;font-weight:600;font-size:1rem}
 .form-control.is-invalid{border-color:#b02a37;background-image:none;padding-right:.75rem}
 .form-control.is-invalid:focus{box-shadow:0 0 0 4px rgba(176,42,55,.18)}
+
+/* ===== tasarım cilası (2 Kasım): sarı yalnız "Yeni"; açık iş = mavi; beklemede = soluk gri-kahve; tek renk SVG menü ikonları ===== */
+.ik-svg{width:1.3rem;height:1.3rem;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.navbar .nav-ik.bekliyor{border-color:#ff9aa2;font-weight:700}
+.text-devam{color:#1f6fb5!important}.border-devam{border-color:#1f6fb5!important}
+.badge.text-bg-warning{background-color:#7a6a4f!important;color:#fff!important}
+.serit-warning{--serit:#8a7a5b}
+.btn-satir{font-size:1rem;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+h4,.h4{font-size:1.6rem;font-weight:700}

@@ -7,7 +7,7 @@
 
 <h4 class="mb-3">📋 İş Emirleri</h4>
 <details id="yeni" class="mb-4" {% if request.args.get('yeni') or hata or form %}open{% endif %}>
-<summary class="btn btn-amber btn-lg w-100 py-3 fw-bold">➕ Yeni İş Emri</summary>
+<summary class="btn btn-amber w-100 py-2 fw-bold">➕ Yeni İş Emri</summary>
 <div class="card shadow-sm mt-2"><div class="card-body">
 <form method="post" action="{{url_for('is_emri_hizli')}}" id="hizliForm" novalidate autocomplete="off" data-api="{{ url_for('api_plaka',plaka='__P__') }}" >
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -56,7 +56,7 @@
   <li class="nav-item"><a class="nav-link py-3 fw-semibold {% if sekme=='tamam' and not q %}active{% endif %}" href="{{url_for('is_emirleri',g='tamam')}}#liste">Teslim edilen</a></li>
   <li class="nav-item"><a class="nav-link py-3 fw-semibold {% if sekme=='hepsi' and not q %}active{% endif %}" href="{{url_for('is_emirleri',g='hepsi')}}#liste">Hepsi</a></li>
 </ul>
-<form class="input-group mb-3"><input type="hidden" name="g" value="{{sekme}}"><input class="form-control form-control-lg" name="q" value="{{q}}" placeholder="Plaka / müşteri / işlem ara" aria-label="Plaka / müşteri / işlem ara"><button class="btn btn-outline-primary">Ara</button>{% if q %}<a class="btn btn-outline-secondary" href="{{url_for('is_emirleri',g=sekme)}}#liste">Temizle</a>{% endif %}</form>
+<form class="input-group mb-3"><input type="hidden" name="g" value="{{sekme}}"><input class="form-control form-control-lg" name="q" value="{{q}}" placeholder="Plaka / müşteri / işlem ara" aria-label="Plaka / müşteri / işlem ara"><button class="btn btn-primary px-4">Ara</button>{% if q %}<a class="btn btn-outline-secondary" href="{{url_for('is_emirleri',g=sekme)}}#liste">Temizle</a>{% endif %}</form>
 {% if q %}<div class="small-muted mb-2">“{{q}}” için {{kayitlar|length}} sonuç (tüm iş emirlerinde arandı)</div>{% endif %}
 
 <div class="row row-cols-1 row-cols-lg-2 g-2 mb-3">
@@ -88,8 +88,8 @@
   {% set w=i|wa_hazir %}{% if w and (i.durum=='Devam Ediyor' or (i.gidis_at and (i.gidis_at|gun_once)==0)) %}<a class="btn btn-outline-success btn-lg w-100 mt-2" target="_blank" rel="noopener" href="{{w}}">💬 WhatsApp: Araç hazır</a>{% endif %}
   <div class="d-flex gap-2 mt-2 align-items-stretch">
     {{ hasar_buton(i.hasar, True) }}
-    <a class="btn btn-outline-primary flex-fill" href="{{url_for('is_emri_duzenle',is_emri_id=i.id)}}">Düzenle</a>
-    <form method="post" action="{{url_for('is_emri_sil',is_emri_id=i.id)}}" data-confirm="Bu iş emri silinsin mi?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-danger">Sil</button></form>
+    <a class="btn btn-outline-primary btn-satir flex-fill" href="{{url_for('is_emri_duzenle',is_emri_id=i.id)}}">Düzenle</a>
+    <form method="post" action="{{url_for('is_emri_sil',is_emri_id=i.id)}}" data-confirm="Bu iş emri silinsin mi?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-danger btn-satir">Sil</button></form>
   </div>
   </div>
 </div></div></div>

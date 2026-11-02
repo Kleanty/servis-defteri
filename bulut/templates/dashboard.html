@@ -8,7 +8,7 @@
 <a class="btn btn-amber btn-lg w-100 py-3 fs-4 fw-bold mb-3" href="{{url_for('is_emirleri')}}#yeni">➕ Yeni İş Emri</a>
 
 <div class="row g-2 mb-3">
-  <div class="col-6"><a class="card text-center shadow-sm text-decoration-none border-danger h-100" href="{{url_for('is_emirleri',g='acik')}}#liste"><div class="card-body py-3"><div class="display-5 fw-bold text-danger">{{acik}}</div><div class="text-dark">Açık iş emri</div></div></a></div>
+  <div class="col-6"><a class="card text-center shadow-sm text-decoration-none border-devam h-100" href="{{url_for('is_emirleri',g='acik')}}#liste"><div class="card-body py-3"><div class="display-5 fw-bold text-devam">{{acik}}</div><div class="text-dark">Açık iş emri</div></div></a></div>
   <div class="col-6"><a class="card text-center shadow-sm text-decoration-none border-success h-100" href="{{url_for('is_emirleri',g='tamam')}}#liste"><div class="card-body py-3"><div class="display-5 fw-bold text-success">{{bugun_teslim}}</div><div class="text-dark">Bugün teslim</div></div></a></div>
 </div>
 
