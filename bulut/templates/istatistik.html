@@ -20,15 +20,18 @@
   <div class="row g-3 mb-3">
     <div class="col-4"><div class="card text-center shadow-sm border-primary h-100"><div class="card-body px-1"><div class="kart-sayi text-primary">{{gelen}}</div><div class="fw-semibold">Bugün gelen</div></div></div></div>
     <div class="col-4"><div class="card text-center shadow-sm border-success h-100"><div class="card-body px-1"><div class="kart-sayi text-success">{{tamam}}</div><div class="fw-semibold">Bugün biten</div></div></div></div>
-    <div class="col-4"><div class="card text-center shadow-sm border-devam h-100"><div class="card-body px-1"><div class="kart-sayi text-devam">{{acik_toplam}}</div><div class="fw-semibold">Şu an açık iş</div><div class="small-muted">Beklemede {{acik.get('Beklemede',0)}} · Devam {{acik.get('Devam Ediyor',0)}}</div></div></div></div>
+    <div class="col-4"><div class="card text-center shadow-sm border-devam h-100"><div class="card-body px-1"><div class="kart-sayi text-devam">{{acik_toplam}}</div><div class="fw-semibold">Açık iş</div><div class="small-muted">Bekl. {{acik.get("Beklemede",0)}} · Devam {{acik.get("Devam Ediyor",0)}}</div></div></div></div>
   </div>
 
   {% if bekleyen %}
-  <div class="card border-danger mb-3"><div class="card-header bg-danger text-white fw-semibold">⚠ {{bekleyen_gun}} günden uzun süredir açık işler ({{bekleyen|length}})</div>
-    <div class="table-responsive"><table class="table mb-0 align-middle"><tr><th>Plaka</th><th>Müşteri</th><th>Bekliyor</th><th>Durum</th><th>İş</th><th></th></tr>
-    {% for b in bekleyen %}<tr><td class="text-nowrap fw-semibold">{{b.plaka|plaka_goster}}</td><td>{{b.ad_soyad}}</td><td class="text-danger fw-bold text-nowrap">{{b.gun}} gün</td><td>{{b.durum}}</td><td>{{b.gelis_nedeni or '-'}}</td>
-      <td class="text-nowrap">{% if b.telefon %}<a class="btn btn-sm btn-outline-secondary" href="tel:{{b.telefon}}">📞</a> {% endif %}<a class="btn btn-sm btn-outline-primary" href="{{url_for('is_emri_duzenle',is_emri_id=b.id)}}">Aç</a></td></tr>{% endfor %}
-    </table></div></div>
+  <div class="card border-danger mb-3"><div class="card-header bg-danger text-white fw-semibold">⚠ {{bekleyen_gun}} gündür ya da daha uzun süredir açık işler ({{bekleyen|length}})</div>
+    <div class="list-group list-group-flush">
+    {% for b in bekleyen %}<div class="list-group-item py-3">
+      <div class="d-flex justify-content-between align-items-baseline"><b class="fs-5">{{b.plaka|plaka_goster}}</b><span class="text-danger fw-bold">⏳ {{b.gun}} gün</span></div>
+      <div>{{b.ad_soyad}} · <span class="small-muted">{{b.durum}}{% if b.gelis_nedeni %} · {{b.gelis_nedeni}}{% endif %}</span></div>
+      <div class="d-flex gap-2 mt-2">{% if b.telefon %}<a class="btn btn-outline-secondary btn-satir" href="tel:{{b.telefon}}" aria-label="Ara: {{b.ad_soyad}}">📞 Ara</a>{% endif %}<a class="btn btn-outline-primary btn-satir flex-fill" href="{{url_for('is_emri_duzenle',is_emri_id=b.id)}}">İş emrini aç</a></div>
+    </div>{% endfor %}
+    </div></div>
   {% endif %}
 
   <div class="card shadow-sm"><div class="card-body">

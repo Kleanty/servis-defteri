@@ -108,3 +108,9 @@ a.small.d-inline-block{padding:.6rem .25rem}
 .serit-warning{--serit:#8a7a5b}
 .btn-satir{font-size:1rem;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
 h4,.h4{font-size:1.6rem;font-weight:700}
+
+/* rozet / sekme hizası: sayı rozeti yazıyla aynı hizada dursun */
+.badge{vertical-align:middle}
+.nav-pills .nav-link,.nav-tabs .nav-link{display:inline-flex;align-items:center;justify-content:center;gap:.45rem}
+.input-group>.form-control{border-top-left-radius:14px!important;border-bottom-left-radius:14px!important}
+.input-group>.form-control:not(:last-child){border-top-right-radius:0;border-bottom-right-radius:0}

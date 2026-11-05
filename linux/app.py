@@ -291,7 +291,7 @@ def yil_al(v):
 def plaka_like(q):
     t=temiz_plaka(q); return f'%{t}%' if t else f'%{q}%'
 # --- İSTATİSTİK / HATIRLATMA AYARLARI (istersen sayıları değiştir) ---
-BEKLEYEN_GUN=3          # bu kadar günden uzun açık duran iş emri "bekleyen" sayılır
+BEKLEYEN_GUN=3          # en az bu kadar gündür açık duran iş emri "bekleyen" sayılır
 BAKIM_GUN=182           # son periyodik bakımdan bu kadar gün (≈6 ay) geçen araçlar hatırlatma listesine girer
 HATIRLATMA_BEKLEME=30   # "Hatırlattım" denen araç bu kadar gün listede çıkmaz
 BAKIM_ANAHTAR=('periyodik','yag degisimi','yag filtresi')   # iş emrinde (harf/aksan duyarsız) bunlar geçiyorsa bakım sayılır: "Periyodik bakım", "Yağ değişimi", "Yağ filtresi"
@@ -1403,7 +1403,8 @@ def yedek_bilgi():
     if not t: return {'metin':'Henüz hiç yedek alınmamış.','kotu':True}
     sn=max(0,time.time()-max(t)); sa=int(sn//3600)
     metin='az önce' if sn<3600 else f'{sa} saat önce' if sa<48 else f'{sa//24} gün önce'
-    return {'metin':f'Son yedek: {metin}','kotu':sn>48*3600}
+    kotu=sn>48*3600
+    return {'metin':f'Son yedek: {metin}'+('.' if kotu else ''),'kotu':kotu}
 @app.context_processor
 def yedek_bagla(): return {'yedek':yedek_bilgi()}
 @app.context_processor

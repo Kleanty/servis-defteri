@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% block content %}
-{% if bekleyen_sayi %}<a class="alert alert-danger bildirim d-block text-decoration-none" href="{{url_for('istatistik')}}#ozet">⚠️ {{bekleyen_sayi}} iş emri {{bekleyen_gun}} günden uzun süredir açık. Görmek için dokun.</a>{% endif %}
+{% if bekleyen_sayi %}<a class="alert alert-danger bildirim d-block text-decoration-none" href="{{url_for('istatistik')}}#ozet">⚠️ {{bekleyen_sayi}} iş emri {{bekleyen_gun}} gündür ya da daha uzun süredir serviste. Görmek için dokun.</a>{% endif %}
 
 <form class="mb-3" action="{{url_for('ara')}}"><div class="input-group input-group-lg">
   <input class="form-control" name="q" placeholder="🔍 Plaka veya müşteri ara" autocapitalize="characters" autocomplete="off" enterkeyhint="search" aria-label="Plaka veya müşteri ara"><button class="btn btn-primary px-4">Ara</button>

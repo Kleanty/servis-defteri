@@ -69,7 +69,7 @@
   <div class="mt-2">{{i.yapilan_islem or i.gelis_nedeni or 'İşlem belirtilmemiş'}}</div>
   <div class="small-muted mt-1">
     Geliş {{i.gelis_at|zaman}}{% if i.durum=='Tamamlandı' and i.gidis_at %} · Teslim {{i.gidis_at|zaman}}{% endif %}{% if i.giris_km %} · {{'{:,}'.format(i.giris_km).replace(',','.')}} km{% endif %}
-    {% if i.durum!='Tamamlandı' %}{% set gn=i.gelis_at|gun_once %}{% if gn>=1 %}<span class="{{ 'text-danger fw-semibold' if gn>=bekleyen_gun else '' }}"> · ⏳ {{gn}} gündür serviste</span>{% endif %}{% endif %}
+    {% if i.durum!='Tamamlandı' %}{% set gn=i.gelis_at|gun_once %}{% if gn>=1 %}<span class="{{ 'text-danger fw-semibold' if gn>=bekleyen_gun else '' }}"> · <span class="text-nowrap">⏳ {{gn}} gündür serviste</span></span>{% endif %}{% endif %}
   </div>
 
   <div class="mt-auto pt-3">
