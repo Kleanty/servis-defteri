@@ -1,10 +1,10 @@
 {% extends 'base.html' %}{% block content %}
 <h4 class="mb-1">🔗 Dış sistemden gelenler</h4>
 <div class="small-muted mb-3">Muhasebe programı gibi dış sistemlerden gelen kayıtlar. Hiçbir şey kendiliğinden tahmin edilmez.</div>
-<div class="d-flex gap-1 p-1 mb-3 rounded-4 sekme-grup">
-  <a class="btn flex-fill fw-bold py-3 {{ 'bg-white' if sekme=='bekleyen' else '' }}" href="{{url_for('eslesmeyen_kayitlar',sekme='bekleyen')}}">Karar bekleyen {% if liste %}<span class="badge text-bg-danger">{{liste|length}}</span>{% endif %}</a>
-  <a class="btn flex-fill fw-bold py-3 {{ 'bg-white' if sekme=='red' else '' }}" href="{{url_for('eslesmeyen_kayitlar',sekme='red')}}">Reddedilen {% if red %}<span class="badge text-bg-secondary">{{red|length}}</span>{% endif %}</a>
-</div>
+<ul class="nav nav-pills nav-fill mb-3 gap-1">
+  <li class="nav-item"><a class="nav-link py-3 fw-semibold {{ 'active' if sekme=='bekleyen' else '' }}" href="{{url_for('eslesmeyen_kayitlar',sekme='bekleyen')}}">Karar bekleyen {% if liste %}<span class="badge text-bg-danger">{{liste|length}}</span>{% endif %}</a></li>
+  <li class="nav-item"><a class="nav-link py-3 fw-semibold {{ 'active' if sekme=='red' else '' }}" href="{{url_for('eslesmeyen_kayitlar',sekme='red')}}">Reddedilen {% if red %}<span class="badge text-bg-secondary">{{red|length}}</span>{% endif %}</a></li>
+</ul>
 {% if sekme=='bekleyen' %}
 <div class="small-muted mb-3">Gelen kayıt tek bir açık iş emriyle güvenle eşleşemedi. Hangi iş emrine ait olduğunu sen seç.</div>
 {% for x in liste %}

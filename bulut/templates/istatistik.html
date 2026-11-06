@@ -7,7 +7,7 @@
 .bar-g{background:#0d6efd}.bar-t{background:#198754}
 .nav-pills .nav-link{font-weight:600;border:1px solid #cfd8e3;padding:.5rem .4rem}
 </style>
-<h4 class="mb-3 d-flex justify-content-between align-items-center gap-2"><span>📊 İstatistik</span><a class="btn btn-outline-secondary btn-sm" href="{{url_for('hareketler')}}">🕘 Hareketler</a></h4>
+<h4 class="mb-3 d-flex justify-content-between align-items-center gap-2"><span>📊 İstatistik</span><a class="btn btn-outline-secondary btn-satir text-nowrap" href="{{url_for('hareketler')}}">🕘 Hareketler</a></h4>
 
 <ul class="nav nav-pills nav-fill mb-3 flex-nowrap gap-1" id="ist-sekmeler" role="tablist">
   <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#ozet" type="button">Özet{% if bekleyen %} <span class="badge text-bg-danger">{{bekleyen|length}}</span>{% endif %}</button></li>
@@ -20,7 +20,7 @@
   <div class="row g-3 mb-3">
     <div class="col-4"><div class="card text-center shadow-sm border-primary h-100"><div class="card-body px-1"><div class="kart-sayi text-primary">{{gelen}}</div><div class="fw-semibold">Bugün gelen</div></div></div></div>
     <div class="col-4"><div class="card text-center shadow-sm border-success h-100"><div class="card-body px-1"><div class="kart-sayi text-success">{{tamam}}</div><div class="fw-semibold">Bugün biten</div></div></div></div>
-    <div class="col-4"><div class="card text-center shadow-sm border-devam h-100"><div class="card-body px-1"><div class="kart-sayi text-devam">{{acik_toplam}}</div><div class="fw-semibold">Açık iş</div><div class="small-muted">Bekl. {{acik.get("Beklemede",0)}} · Devam {{acik.get("Devam Ediyor",0)}}</div></div></div></div>
+    <div class="col-4"><div class="card text-center shadow-sm border-devam h-100"><div class="card-body px-1"><div class="kart-sayi text-devam">{{acik_toplam}}</div><div class="fw-semibold">Açık iş</div><div class="small-muted"><span class="d-block">Beklemede {{acik.get("Beklemede",0)}}</span><span class="d-block">Devam {{acik.get("Devam Ediyor",0)}}</span></div></div></div></div>
   </div>
 
   {% if bekleyen %}

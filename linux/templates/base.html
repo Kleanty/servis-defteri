@@ -35,17 +35,17 @@ body{background:#f1f5f9}
 .altmenu a.yeni{flex:0 0 76px;position:relative}
 .altmenu a.yeni .ik{position:absolute;left:50%;top:-22px;transform:translateX(-50%);width:62px;height:62px;border-radius:50%;background:#fbbf24;color:#1e1b0b;font-size:2.2rem;line-height:60px;box-shadow:0 3px 8px rgba(0,0,0,.4)}
 .altmenu a.yeni span.tx{display:block;margin-top:34px;color:#fbbf24;font-weight:700}
-@media(min-width:768px){.altmenu{display:none}body{padding-bottom:40px}}
+@media(min-width:992px){.altmenu{display:none}body{padding-bottom:40px}}
 /* büyük bildirim */
 .bildirim{font-size:1.15rem;font-weight:600;border-width:2px}
 </style>
-<link href="{{ url_for('static', filename='arayuz.css') }}?v=10" rel="stylesheet">
+<link href="{{ url_for('static', filename='arayuz.css') }}?v=13" rel="stylesheet">
 <link href="{{ url_for('static', filename='hasar.css') }}?v=4" rel="stylesheet"></head>
 <body class="bg-light">
 {% set ep=request.endpoint %}
 <nav class="navbar navbar-dark bg-dark mb-3"><div class="container-fluid">
   <a class="marka-yazi navbar-brand" href="{{url_for('dashboard')}}">{% if logo %}<span class="d-inline-flex align-items-center"><span class="logo-chip"><img src="{{logo}}" alt="{{isletme.ad}}"></span><span class="marka-ad d-none d-md-inline">{{isletme.kisa_html}}</span></span>{% else %}{{isletme.kisa_html}}{% endif %}</a>
-  <div class="d-none d-md-flex gap-2 nav-ana">
+  <div class="d-none d-lg-flex gap-2 nav-ana">
     <a class="btn btn-outline-light" href="{{url_for('dashboard')}}">Panel</a>
     <a class="btn btn-outline-light" href="{{url_for('musteriler')}}">Müşteriler</a>
     <a class="btn btn-outline-light" href="{{url_for('araclar')}}">Araçlar</a>

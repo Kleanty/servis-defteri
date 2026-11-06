@@ -13,7 +13,7 @@
   {{ islem_secici('gelis_nedeni', i.gelis_nedeni, 'Geliş nedeni', sik_islemler, ozel_islemler, islem_kategorileri, url_for('api_islem_ekle'), csrf_token()) }}
   <label class="form-label mt-3" for="yapilan_islem">Yapılan işlem <span class="small-muted">(farklıysa yaz; boşsa yukarıdaki geliş nedeni görünür)</span></label>
   <input class="form-control" id="yapilan_islem" name="yapilan_islem" maxlength="500" placeholder="Yapılan işlemi yaz…" value="{{i.yapilan_islem or ''}}">
-  <label class="form-label" for="notlar">Not</label>
+  <label class="form-label mt-3" for="notlar">Not</label>
   <textarea class="form-control" id="notlar" name="notlar" rows="2" placeholder="Not">{{i.notlar or ''}}</textarea>
   {{ hasar_bolum(i.hasar) }}
   <div class="small-muted mt-2">Oluşturma: {{i.olusturuldu_at|zaman}} · Son düzenleme: {{i.guncellendi_at|zaman}}</div>

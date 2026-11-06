@@ -114,3 +114,15 @@ h4,.h4{font-size:1.6rem;font-weight:700}
 .nav-pills .nav-link,.nav-tabs .nav-link{display:inline-flex;align-items:center;justify-content:center;gap:.45rem}
 .input-group>.form-control{border-top-left-radius:14px!important;border-bottom-left-radius:14px!important}
 .input-group>.form-control:not(:last-child){border-top-right-radius:0;border-bottom-right-radius:0}
+
+summary.card-header{list-style:none}
+summary.card-header::-webkit-details-marker{display:none}
+summary.card-header::before{content:"▸";display:inline-block;margin-right:.55rem;transition:transform .15s}
+details[open]>summary.card-header::before{transform:rotate(90deg)}
+details>summary.card-header.fw-semibold{padding:.7rem 1rem}
+
+/* tüm düğmelerde yazı/emoji dikey ortada */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.35rem}
+.btn.text-start{justify-content:flex-start}
+
+.badge.text-bg-info{background-color:var(--marka)!important;color:#fff!important}

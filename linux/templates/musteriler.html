@@ -11,7 +11,7 @@
   <div class="aksiyon mt-3 pt-1">
     <a class="btn btn-outline-primary" href="{{url_for('musteri_duzenle',musteri_id=m.id)}}">✏️ Düzenle</a>
     <a class="btn btn-primary" href="{{url_for('araclar',musteri=m.id)}}">🚗 Araçları{% if plakalar.get(m.id) %} ({{plakalar.get(m.id)|length}}){% endif %}</a>
-    {% if plakalar.get(m.id) %}<button type="button" class="btn btn-outline-secondary" disabled title="Önce araçları başka müşteriye aktar">🗑️ Sil</button>
+    {% if plakalar.get(m.id) %}<button type="button" class="btn btn-outline-danger" disabled title="Önce araçları başka müşteriye aktar">🗑️ Sil</button>
     {% else %}<form method="post" action="{{url_for('musteri_sil',musteri_id=m.id)}}" data-confirm="{{ m.ad_soyad ~ ' silinsin mi?' }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-danger w-100">🗑️ Sil</button></form>{% endif %}
   </div>
 </div></div></div>
