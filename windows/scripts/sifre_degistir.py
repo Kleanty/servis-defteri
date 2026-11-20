@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Yönetici şifresini değiştirir. Uygulama klasöründe çalıştır:
-    venv/bin/python scripts/sifre_degistir.py        (Windows: windows/SIFRE-DEGISTIR.bat)
+    venv/bin/python scripts/sifre_degistir.py        (Windows: SERVIS-DEFTERI.bat > Sifre degistir; Linux: ./servis sifre)
 Şifre ekranda görünmez. Hash data/.password_hash dosyasına yazılır (kodda şifre tutulmaz).
 Sonra servisi yeniden başlat:  sudo systemctl restart servis-defteri.service
 """
@@ -19,5 +19,5 @@ os.makedirs(klasor, exist_ok=True)
 fd = os.open(yol, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600); os.write(fd, f'pbkdf2_sha256$600000${salt.hex()}${h}'.encode()); os.close(fd)
 ilk = os.path.join(klasor, 'ILK_SIFRE.txt')
 if os.path.exists(ilk): os.remove(ilk); print('İlk kurulum şifre dosyası silindi.')
-print('Tamam. Şimdi uygulamayı yeniden başlat:  ' + ('windows\\YENIDEN-BASLAT.bat (yönetici olarak)' if os.name == 'nt' else 'sudo systemctl restart servis-defteri.service'))
+print('Tamam. Şimdi uygulamayı yeniden başlat:  ' + ('SERVIS-DEFTERI.bat > Yeniden başlat' if os.name == 'nt' else './servis yeniden'))
 print('(Not: Şifre değişince açık olan tüm oturumlar kapanır.)')

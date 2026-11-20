@@ -15,11 +15,11 @@
 ## Senin sorumluluğun
 - `.env`, `data/` ve yedekleri **asla** repoya koyma.
 - Üretimde HTTPS (Cloudflare Tunnel / ters vekil) kullan.
-- Önüne bir ters vekil (nginx, Caddy, IIS) koyarsan `X-Forwarded-Proto` ve `CF-Connecting-IP` başlıklarını istemciden gelen hâliyle geçirme; vekilin kendisi yazsın. Uygulama bu başlıklara güvenir: istemci kendisi gönderebilirse HTTPS zorunluluğu ve yanlış deneme sınırı atlatılabilir. En güvenli yol yalnızca Cloudflare Tunnel ile yayın yapmak ve uygulamayı `127.0.0.1`'de dinletmektir.
+- Önüne bir ters vekil (nginx, Caddy, IIS) koyarsan `X-Forwarded-Proto` ve `CF-Connecting-IP` başlıklarını istemciden gelen hâliyle geçirme; vekilin kendisi yazsın. Uygulama bu başlıklara yalnızca güvenilen vekilden gelirse güvenir (varsayılan: aynı bilgisayardaki 127.0.0.1/::1; ayrı makine için `.env` içinde `TRUSTED_PROXY_IPS`). Host başlığını değiştiren vekillerde `.env` içine `ALLOWED_HOSTS=alanadi.com` yaz (CSRF Origin kontrolü). En güvenli yol yalnızca Cloudflare Tunnel ile yayın yapmak ve uygulamayı `127.0.0.1`'de dinletmektir.
 - Bootstrap **yerel** dosyadır (`static/vendor/`, lisansı yanında); dış CDN yok, CSP yalnızca kendi alan adına ve Google Haritalar çerçevesine izin verir.
 - CSV dışa aktarma verisi müşteri bilgisi içerir; indirdiğin dosyaları güvenli sakla. Hücreler `= + - @` ile başlıyorsa Excel formül enjeksiyonuna karşı başına `'` konur.
 - Yedekler müşteri verisi içerir; bulut yedeğini şifreli/özel depoda tut.
-- Sızıntı kontrolü (GitHub deposundaki tests klasöründe; bu Windows paketinde yoktur): `python tests/genel_test.py` repoda kişisel/marka kalıntısı arar.
+- Sızıntı kontrolü: kişisel/marka kalıntısı kontrolü bu pakette otomatik değildir; dışarı paylaşmadan önce klasörde işletme adı, telefon ve alan adı gibi bilgileri elle arayın.
 
 ## Açık bildirim
 Güvenlik açığı bulursan herkese açık issue yerine depo sahibine özel mesajla bildir.

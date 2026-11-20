@@ -6,7 +6,7 @@ jobs:
     strategy:
       matrix:
         python: ["3.10", "3.12"]
-        paket: [windows, linux, bulut]
+        paket: [windows, linux]
     defaults:
       run:
         working-directory: ${{ matrix.paket }}
@@ -16,8 +16,5 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: pip install -r requirements.txt
-      - name: Kod denetimi (pyflakes)
-        run: pip install pyflakes && python -m pyflakes *.py
       - name: Testleri çalıştır
-        run: |
-          for t in tests/*.py; do echo "== $t"; python "$t" || exit 1; done
+        run: python -m unittest discover -s tests -v

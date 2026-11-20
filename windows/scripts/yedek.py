@@ -2,8 +2,8 @@
 """SQLite yedeği (Windows ve Linux). Elle:  python scripts/yedek.py
 Her yedek şu yerlere gider (hangisi varsa):
   1) data/yedekler/servis_YYYYMMDD_HHMMSS.db   (her zaman; klasör 4 GB'ı aşarsa en eskiler silinir, en yeni 30 gün korunur)
-  2) USB bellek: birim adı SERVISYEDEK olan sürücü takılıysa  <sürücü>:\\ServisDefteriYedek\\   (ad .env'de USB_YEDEK_ADI ile değişir)
-  3) Google Drive: windows\\DRIVE-YEDEK-KUR.bat ile kurulduysa  Drive > ServisDefteriYedek  (rclone; yalnızca yeni dosyalar yüklenir)
+  2) USB bellek: birim adı servisyedek olan bellek takılıysa  <sürücü>:\\ServisDefteriYedek\\  (başka USB belleğe yazılmaz)   (ad .env'de USB_YEDEK_ADI ile değişir)
+  3) Google Drive: SERVIS-DEFTERI.bat > Google Drive yedeği kur (Linux: ./servis bulut-yedek-kur) ile kurulduysa  Drive > ServisDefteriYedek  (rclone; yalnızca yeni dosyalar yüklenir)
   4) .env'de YEDEK_KLASORU=D:\\Yedek verilmişse o klasör
 Yedek, uygulama çalışırken de güvenle alınır (SQLite yedekleme arayüzü) ve bütünlüğü doğrulanır.
 Seçenekler:  --duzenli  (15 dakikada bir çalışan görev: USB takıldıysa / Drive'a gitmemiş yedek varsa gerekeni yapar)"""
@@ -15,7 +15,7 @@ from _ortam import KOK, env_yukle, utf8_cikti
 SAKLAMA_GUN = 30
 LOKAL_SAAT = 12                       # yerel yedek bu kadar saatten eskiyse 15 dk'lık kontrol yenisini alır
 YENILE_SAAT = 6                       # USB/Drive için en geç bu kadar saatte bir taze yedek
-USB_ADI = 'SERVISYEDEK'
+USB_ADI = 'servisyedek'
 BULUT_UZAK = 'servisdrive:ServisDefteriYedek'
 
 
@@ -26,6 +26,9 @@ def _log(kok, mesaj):
         if os.path.exists(yol) and os.path.getsize(yol) > 200_000: os.replace(yol, yol + '.eski')
         with open(yol, 'a', encoding='utf-8') as f: f.write('%s  %s\n' % (time.strftime('%Y-%m-%d %H:%M:%S'), mesaj))
     except OSError: pass
+    try:
+        from _ortam import hata_kaydet; hata_kaydet('yedek', mesaj)
+    except Exception: pass                  # noqa: BLE001 - kayıt yardımcısı asıl yedeği bozmasın
 
 
 def _limit_bayt():
@@ -80,7 +83,7 @@ def _norm(s): return ''.join(c for c in str(s).lower() if c.isalnum())
 
 # ----------------------------------------------------------------- USB
 def usb_bul():
-    """Birim adı USB_YEDEK_ADI (varsayılan SERVISYEDEK; büyük/küçük harf ve boşluk önemsiz) olan takılı sürücünün kökü, yoksa None."""
+    """Birim adı USB_YEDEK_ADI (varsayılan servisyedek; büyük/küçük harf ve boşluk önemsiz) olan takılı sürücünün kökü, yoksa None."""
     ad = _norm(os.environ.get('USB_YEDEK_ADI') or USB_ADI)
     elle = os.environ.get('USB_YEDEK_YOLU', '').strip()                 # Linux/deneme: doğrudan klasör
     if elle: return elle if os.path.isdir(elle) else None
@@ -97,9 +100,32 @@ def usb_bul():
                 if k32.GetVolumeInformationW(kok, tampon, 261, None, None, None, None, 0) and _norm(tampon.value) == ad: return kok
         except Exception: pass                                           # noqa: BLE001
         return None
-    for yol in glob.glob('/media/*') + glob.glob('/media/*/*') + glob.glob('/run/media/*/*') + glob.glob('/Volumes/*'):
-        if os.path.isdir(yol) and _norm(os.path.basename(yol)) == ad: return yol
-    return None
+    dev, mp = linux_usb(ad)
+    return mp
+
+
+def linux_usb(ad=None):
+    """Linux/macOS: etiketi USB_YEDEK_ADI (varsayılan servisyedek) olan bölümü bulur -> (aygıt, bağlantı_noktası). Yoksa (None, None);
+    takılı ama bağlı değilse (aygıt, None). YALNIZCA etiket eşleşen bellek sayılır; başka hiçbir USB belleğe yazılmaz."""
+    import json
+    ad = _norm(ad or os.environ.get('USB_YEDEK_ADI') or USB_ADI)
+    try:
+        p = subprocess.run(['lsblk', '-J', '-p', '-o', 'NAME,LABEL,FSTYPE,MOUNTPOINT'], capture_output=True, text=True, timeout=15)
+        agac = json.loads(p.stdout or '{}').get('blockdevices', [])
+    except (OSError, ValueError, subprocess.SubprocessError):
+        agac = []
+    bulunan = []
+    def gez(dugumler):
+        for d in dugumler:
+            if d.get('fstype') and d.get('label') and _norm(d['label']) == ad: bulunan.append(d)
+            gez(d.get('children') or [])
+    gez(agac)
+    for d in bulunan:
+        if d.get('mountpoint') and os.path.isdir(d['mountpoint']): return d['name'], d['mountpoint']
+    if bulunan: return bulunan[0]['name'], None
+    for yol in glob.glob('/media/*') + glob.glob('/media/*/*') + glob.glob('/run/media/*/*') + glob.glob('/Volumes/*'):   # lsblk yoksa (macOS vb.)
+        if os.path.isdir(yol) and _norm(os.path.basename(yol)) == ad: return None, yol
+    return None, None
 
 
 def usb_kopyala(dosya, usb, kok=KOK):
@@ -203,9 +229,19 @@ def duzenli(kok=KOK):
     bulut_gonder(kok); return 'bulut'
 
 
+def usb_son_kopya(kok=KOK):
+    """Yeni yedek ALMADAN, en yeni yerel yedeği USB'ye (varsa) kopyalar. Linux'ta gece zamanlayıcısı ve USB takma olayı kullanır."""
+    usb = usb_bul()
+    yerel = sorted(glob.glob(os.path.join(kok, 'data', 'yedekler', 'servis_2*.db')))
+    if not usb or not yerel: return None
+    usb_kopyala(yerel[-1], usb, kok); _log(kok, 'USB yedeği tamam: ' + usb)
+    return yerel[-1]
+
+
 if __name__ == '__main__':
     utf8_cikti(); env_yukle()
     try:
+        if '--usb-kopya' in sys.argv: usb_son_kopya(); sys.exit(0)
         if '--duzenli' in sys.argv: duzenli(); sys.exit(0)
         y = al()
     except Exception as e:                  # noqa: BLE001

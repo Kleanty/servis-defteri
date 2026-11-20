@@ -20,20 +20,21 @@ from _ortam import KOK, env_yukle, utf8_cikti
 DB = os.path.join(KOK, 'data', 'servis.db')
 SIMDI = lambda: datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 IPUCU = {
-    0: 'Sunucuya ULASILAMADI. Uygulama calisiyor mu? uygulamayi yeniden baslat (Windows: windows\\YENIDEN-BASLAT.bat, Linux: sudo systemctl restart servis-defteri); internet adresi icinse Cloudflare tuneli ve adres dogru mu?',
+    0: 'Sunucuya ULASILAMADI. Uygulama calisiyor mu? uygulamayi yeniden baslat (Windows: SERVIS-DEFTERI.bat > Yeniden baslat, Linux: ./servis yeniden); internet adresi icinse Cloudflare tuneli ve adres dogru mu?',
     403: 'Yaniti uygulama degil, ARADAKI Cloudflare/guvenlik duvari verdi (govde bos/JSON degil). Cloudflare panelinde Security > Events bolumune bak; /api/v1/* icin Bot Fight Mode / WAF kurali atlatma (Skip) kurali ekle.',
     404: 'API KAPALI. .env icinde ENTEGRASYON_API_ANAHTARI satiri yok ya da uygulama yeniden baslatilmadi (uygulamayi yeniden baslat).',
     401: 'Anahtar yanlis. Bu arac .env dosyasindaki ENTEGRASYON_API_ANAHTARI ile dener; uygulamayi anahtari ekledikten sonra yeniden baslattin mi?',
     400: 'Istek reddedildi. HTTPS_REQUIRED ise internetten https:// ile dene; baska ise gonderilen JSON bozuk olabilir.',
     422: 'Alan hatasi: cevaptaki "hata" metni hangi alanin gecersiz oldugunu soyler.',
     429: 'Cok fazla yanlis anahtar denemesi: 5 dakika bekle (Retry-After).',
-    500: 'Sunucu hatasi: data\\uygulama.log dosyasinin son satirlarina bak (Traceback var mi?).',
+    500: 'Sunucu hatasi: data/uygulama.log dosyasinin son satirlarina bak (Traceback var mi?).',
 }
 
 
 def istek(url, yontem='GET', govde=None, anahtar=None, ek=None):
     b = {'Content-Type': 'application/json', 'User-Agent': 'ServisDefteri-API-Deneme/1.0', 'Accept': 'application/json'}
     if anahtar: b['Authorization'] = 'Bearer ' + anahtar
+    if url.startswith(('http://127.0.0.1', 'http://localhost', 'http://[::1]')): b['X-Forwarded-Proto'] = 'https'     # aynı bilgisayardaki vekil gibi davran: API yalnızca HTTPS'e açık
     b.update(ek or {})
     r = urllib.request.Request(url, data=json.dumps(govde).encode() if govde is not None else None, headers=b, method=yontem)
     try:
@@ -79,13 +80,13 @@ def ozet(sonuc, hafif=False):
         print('  * Is Emirleri listesi: "[DEMO]" musteriler, 01 DMO 010..017 plakalari')
         print('  * Ust menude "Eslesmeyen" rozeti: beklemede kalan 5 demo kayit (kayitsiz, tamamlanmis, iki acik, km, eski)')
         print('  * Ana senaryo (01 DMO 010): is emri Tamamlandi, "Yapilan islem" = Motor yagi degisimi, Yag filtresi')
-        print('Isin bitince silmek icin:  python scripts\\entegrasyon_deneme.py --temizle')
+        print('Isin bitince silmek icin:  ' + ('./servis api-test --temizle' if os.name != 'nt' else 'SERVIS-DEFTERI.bat > API testi (silme sorulur)'))
     return 0 if ok == len(sonuc) else 1
 
 
 def main():
     utf8_cikti(); env_yukle()
-    ap = argparse.ArgumentParser(); ap.add_argument('--url', default='http://127.0.0.1:%s' % (os.environ.get('PORT') or '5000'))
+    ap = argparse.ArgumentParser(); ap.add_argument('--url', default='http://127.0.0.1:%s' % (os.environ.get('DINLE_PORT') or os.environ.get('PORT') or '5000'))
     ap.add_argument('--internet', action='store_true', help='adres olarak .env icindeki PUBLIC_BASE_URL kullanilir'); ap.add_argument('--temizle', action='store_true'); ap.add_argument('--sessiz', action='store_true'); ap.add_argument('--hafif', action='store_true', help='yalniz baglanti/guvenlik kontrolleri; demo kayit EKLEMEZ/SILMEZ'); a = ap.parse_args()
     if a.internet:
         a.url = os.environ.get('PUBLIC_BASE_URL', '').strip()
@@ -128,7 +129,7 @@ def main():
     g = {'kayit_no': kno(), 'plaka': 'ABC'}; kod, j = gonder(g); adim('Gecersiz plaka reddedilir', g, 422, 'plaka bicimi hatasi', kod, j)
     g = {'kayit_no': kno(), 'plaka': P(1), 'durum': 'Bitti'}; kod, j = gonder(g); adim('Gecersiz durum reddedilir', g, 422, 'durum degerleri: Beklemede/Devam Ediyor/Tamamlandi', kod, j)
     if not a.hafif:     # internet testinde Cloudflare CF-Visitor basligini kendisi yazar, sahte http taklit edilemez (yerel testte denenir)
-        g = {'kayit_no': kno(), 'plaka': P(1)}; kod, j = gonder(g, ek={'CF-Visitor': '{"scheme":"http"}'}); adim('Duz http (Cloudflare basligi) reddedilir', g, 400, 'kod=HTTPS_REQUIRED', kod, j)
+        g = {'kayit_no': kno(), 'plaka': P(1)}; kod, j = gonder(g, ek={'CF-Visitor': '{"scheme":"http"}', 'X-Forwarded-Proto': 'http'}); adim('Duz http (Cloudflare basligi) reddedilir', g, 400, 'kod=HTTPS_REQUIRED', kod, j)
     if a.hafif: return ozet(sonuc, hafif=True)
     # ---- 1) Ana senaryo: usta acar, muhasebe kaydi gelir, iş emrine bağlanır (işlem + durum)
     aid = demo.arac(P(10), 'Ana Senaryo Musteri'); ie = demo.is_emri(aid, nedeni='Yag degisimi', km=100000); n0 = demo.say('SELECT COUNT(*) FROM is_emirleri')

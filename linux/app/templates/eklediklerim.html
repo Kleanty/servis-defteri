@@ -1,0 +1,21 @@
+{% extends 'base.html' %}{% block content %}
+<h4 class="mb-1 d-flex align-items-center gap-2"><svg class="ik-svg bslk-ik" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> Eklediklerim</h4>
+<div class="small-muted mb-3">Hazır listede olmayan işlemleri buraya ekle. İş emri yazarken “Eklediklerim” bölümünde ve yazarken öneri olarak çıkar. Birden fazla eklemek için virgülle ayır.</div>
+
+<form method="post" action="{{url_for('eklediklerim_ekle')}}" class="mb-4" autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="input-group input-group-lg">
+    <input class="form-control" name="ad" maxlength="200" placeholder="Örn: Lpg tank değişimi" enterkeyhint="done" autofocus aria-label="Örn: Lpg tank değişimi, Egzoz kaynağı">
+    <button class="btn btn-primary px-4 fw-bold d-inline-flex align-items-center gap-2"><svg class="ik-svg" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg>Ekle</button>
+  </div>
+</form>
+
+<div class="card shadow-sm mb-3"><div class="card-header fw-semibold d-flex justify-content-between">Listem <span class="badge text-bg-primary">{{liste|length}}</span></div>
+<div class="list-group list-group-flush">
+{% for r in liste %}<div class="list-group-item d-flex justify-content-between align-items-center gap-2 py-3">
+  <span class="fs-6">{{r.ad}}</span>
+  <form method="post" action="{{url_for('eklediklerim_sil',islem_id=r.id)}}" data-confirm="“{{r.ad}}” listenden silinsin mi? (Eski iş emirleri değişmez.)"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-danger btn-sm d-inline-flex align-items-center gap-1 sil-dugme" aria-label="{{r.ad}} sil"><svg class="ik-svg ik-kucuk" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>Sil</button></form>
+</div>{% else %}<div class="list-group-item text-center text-muted py-5">Henüz bir şey eklemedin.<br>Yukarıdaki kutuya yazıp “Ekle”ye bas.</div>{% endfor %}
+</div></div>
+<a class="btn btn-outline-secondary" href="{{url_for('dashboard')}}">← Panele dön</a>
+{% endblock %}

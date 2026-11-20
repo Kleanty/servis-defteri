@@ -1,0 +1,248 @@
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import closing
+from datetime import datetime
+from pathlib import Path
+
+
+APP_ROOT = Path(__file__).resolve().parents[1]
+
+
+class AkisSayfalari(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.package_dir = Path(tempfile.mkdtemp(prefix="servis-defteri-akis-"))
+        cls.addClassCleanup(shutil.rmtree, cls.package_dir, ignore_errors=True)
+        for module in (
+            "app.py",
+            "config.py",
+            "database.py",
+            "security.py",
+            "services.py",
+            "time_utils.py",
+            "etiket_yazici.py",
+        ):
+            (cls.package_dir / "app").mkdir(exist_ok=True)
+            shutil.copy2(APP_ROOT / "app" / module, cls.package_dir / "app" / module)
+        shutil.copytree(APP_ROOT / "app" / "templates", cls.package_dir / "app" / "templates")
+        (cls.package_dir / "scripts").mkdir()
+        for betik in ("_ortam.py", "yedek.py"):
+            shutil.copy2(APP_ROOT / "scripts" / betik, cls.package_dir / "scripts" / betik)
+        sys.path.insert(0, str(cls.package_dir / "app"))
+        cls.addClassCleanup(sys.path.remove, str(cls.package_dir / "app"))
+
+        os.environ["SECRET_KEY"] = "regression-test-only-key"
+        os.environ["APP_PASSWORD_HASH"] = (
+            "pbkdf2_sha256$600000$"
+            + ("00" * 16)
+            + "$"
+            + ("00" * 32)
+        )
+        os.environ["FORCE_HTTPS_COOKIE"] = "0"
+
+        import importlib
+
+        # Bu sınıf kendi geçici paketini yükler; bitince modülleri sys.modules'tan çıkarır ki diğer test sınıfları kendi kopyalarını yüklesin
+        for ad in ("app", "config", "database", "security", "services", "time_utils", "etiket_yazici"):
+            sys.modules.pop(ad, None)
+        cls.addClassCleanup(lambda: [sys.modules.pop(ad, None) for ad in ("app", "config", "database", "security", "services", "time_utils", "etiket_yazici")])
+
+        cls.application = importlib.import_module("app")
+        cls.istatistik_verileri = importlib.import_module(
+            "services"
+        ).istatistik_verileri
+
+    def setUp(self):
+        application = self.application
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp_dir.cleanup)
+        self.db_path = os.path.join(self.temp_dir.name, "servis.db")
+        self.backup_dir = os.path.join(self.temp_dir.name, "yedekler")
+        application.app.config.update(
+            TESTING=True,
+            DATABASE=self.db_path,
+            CIHAZ_KAPISI=False,
+        )
+        application.init_db(
+            self.db_path,
+            self.backup_dir,
+            application.COP_GUN,
+            application.now,
+            application.tr_upper,
+            application.temiz_plaka,
+        )
+        self.client = application.app.test_client()
+        self.csrf_token = "regression-test-csrf-token"
+        with self.client.session_transaction() as session:
+            session["giris_yapildi"] = True
+            session["sv"] = application._oturum_imza()
+            session["csrf_token"] = self.csrf_token
+
+    def tearDown(self):
+        self.application.app.config["DATABASE"] = self.application.DB_PATH
+
+    def post(self, url, data):
+        return self.client.post(
+            url,
+            data=data,
+            headers={"X-CSRF-Token": self.csrf_token},
+        )
+
+    def query(self, sql, parameters=()):
+        with closing(sqlite3.connect(self.db_path)) as connection:
+            return connection.execute(sql, parameters).fetchall()
+
+    def _hizli(self, plaka="35 ABC 123", tel="0532 111 22 33", neden="Yağ değişimi"):
+        r = self.post("/is-emirleri/hizli", {"plaka": plaka, "giris_km": "1000", "gelis_nedeni": neden, "musteri_ad": "Deneme Usta", "telefon": tel})
+        self.assertEqual(r.status_code, 302)
+        return self.query("SELECT id, arac_id FROM is_emirleri ORDER BY id DESC")[0]
+
+    def test_yeni_is_emri_ayri_sayfa_ve_eski_baglantilar(self):
+        r = self.client.get("/yeni?plaka=35ABC123")
+        self.assertEqual(r.status_code, 200)
+        html = r.get_data(as_text=True)
+        self.assertIn('id="hizliForm"', html)
+        self.assertIn('value="35ABC123"', html)
+        self.assertIn('name="gelis_nedeni"', html)
+        liste = self.client.get("/is-emirleri").get_data(as_text=True)
+        self.assertNotIn('id="hizliForm"', liste)           # liste artık formsuz ve hafif
+        self.assertIn("/yeni", liste)
+        eski = self.client.get("/is-emirleri?yeni=34XYZ987")
+        self.assertEqual(eski.status_code, 302)
+        self.assertIn("/yeni?plaka=34XYZ987", eski.headers["Location"])
+
+    def test_hizli_kayit_hatasi_yeni_sayfada_gosterilir(self):
+        r = self.post("/is-emirleri/hizli", {"plaka": "", "giris_km": "10"})
+        self.assertEqual(r.status_code, 400)
+        html = r.get_data(as_text=True)
+        self.assertIn("Plaka gerekli", html)
+        self.assertIn('id="hizliForm"', html)
+
+    def test_arac_sayfasi_ve_kart_baglantilari(self):
+        ie, arac = self._hizli()
+        r = self.client.get(f"/araclar/{arac}")
+        self.assertEqual(r.status_code, 200)
+        html = r.get_data(as_text=True)
+        for beklenen in ("35 ABC 123", "Servis geçmişi", "/yeni?plaka=", "tel:", "Aracı düzenle", f"/is-emirleri/duzenle/{ie}"):
+            self.assertIn(beklenen, html)
+        self.assertEqual(self.client.get("/araclar/99999").status_code, 404)
+        liste = self.client.get("/is-emirleri").get_data(as_text=True)
+        self.assertIn(f"/araclar/{arac}", liste)               # plaka/müşteri dokunulur
+        self.assertIn("tel:", liste)                            # kartta Ara düğmesi
+        self.assertNotIn("/is-emirleri/sil/", liste)            # Sil karttan kalktı
+        self.assertIn(f"/araclar/{arac}", self.client.get("/araclar").get_data(as_text=True))
+        self.assertIn(f"/araclar/{arac}", self.client.get("/ara?q=35ABC").get_data(as_text=True))
+
+    def test_duzenle_sayfasi_sil_durum_ve_yapilan_islem(self):
+        ie, arac = self._hizli()
+        html = self.client.get(f"/is-emirleri/duzenle/{ie}").get_data(as_text=True)
+        self.assertIn('name="yapilan_islem"', html)             # API için korunur
+        self.assertIn(f"/is-emirleri/sil/{ie}", html)           # Sil artık burada
+        self.assertIn('type="radio"', html)
+        self.assertIn("35 ABC 123", html)
+        form = {"arac_id": arac, "gelis_at": "2026-11-17T10:00", "giris_km": "1000", "durum": "Tamamlandı", "gelis_nedeni": "Akü", "yapilan_islem": "Akü değişti", "notlar": ""}
+        r = self.post(f"/is-emirleri/duzenle/{ie}", form)
+        self.assertEqual(r.status_code, 302)
+        satir = self.query("SELECT durum, yapilan_islem, gidis_at FROM is_emirleri WHERE id=?", (ie,))[0]
+        self.assertEqual(satir[0], "Tamamlandı"); self.assertEqual(satir[1], "Akü değişti"); self.assertTrue(satir[2])
+        self.assertEqual(self.post(f"/is-emirleri/sil/{ie}", {}).status_code, 302)
+        self.assertEqual(self.query("SELECT COUNT(*) FROM is_emirleri")[0][0], 0)
+
+    def test_liste_alt_filtreleri_devam_beklemede_bugun_teslim(self):
+        a, _ = self._hizli("35 AAA 111"); b, _ = self._hizli("35 BBB 222"); c, _ = self._hizli("35 CCC 333")
+        self.post(f"/is-emirleri/durum/{b}", {"durum": "Beklemede", "g": "acik"})   # yeni iş emri varsayılan olarak Devam Ediyor açılır
+        self.post(f"/is-emirleri/durum/{c}", {"durum": "Tamamlandı", "g": "acik"})
+        devam = self.client.get("/is-emirleri?g=acik&d=devam").get_data(as_text=True)
+        self.assertIn(f"/is-emirleri/duzenle/{a}", devam); self.assertNotIn(f"/is-emirleri/duzenle/{b}", devam)
+        bekl = self.client.get("/is-emirleri?g=acik&d=beklemede").get_data(as_text=True)
+        self.assertIn(f"/is-emirleri/duzenle/{b}", bekl); self.assertNotIn(f"/is-emirleri/duzenle/{a}", bekl)
+        bugun = self.client.get("/is-emirleri?g=tamam&t=bugun").get_data(as_text=True)
+        self.assertIn(f"/is-emirleri/duzenle/{c}", bugun)
+        r = self.post(f"/is-emirleri/durum/{b}", {"durum": "Devam Ediyor", "g": "acik", "d": "beklemede"})
+        self.assertIn("d=beklemede", r.headers["Location"])     # filtre işlemden sonra korunur
+
+    def test_gecersiz_geri_adresi_reddedilir_gecerli_olan_kabul(self):
+        ie, arac = self._hizli()
+        r = self.post(f"/is-emirleri/durum/{ie}", {"durum": "Devam Ediyor", "geri": f"/araclar/{arac}"})
+        self.assertTrue(r.headers["Location"].endswith(f"/araclar/{arac}"))
+        r = self.post(f"/is-emirleri/durum/{ie}", {"durum": "Tamamlandı", "geri": "//evil.example/x"})
+        self.assertNotIn("evil", r.headers["Location"])
+
+    def test_musteri_silme_yalniz_duzenle_sayfasinda(self):
+        self._hizli()
+        self.assertNotIn("/musteriler/sil/", self.client.get("/musteriler").get_data(as_text=True))
+        mid = self.query("SELECT id FROM musteriler")[0][0]
+        html = self.client.get(f"/musteriler/duzenle/{mid}").get_data(as_text=True)
+        self.assertNotIn("/musteriler/sil/", html)              # aracı var: silme yok, açıklama var
+        self.assertIn("kayıtlı 1 araç var", html)
+        self.query("SELECT 1")
+        with closing(sqlite3.connect(self.db_path)) as c:
+            c.execute("INSERT INTO musteriler(ad_soyad,olusturuldu_at,guncellendi_at) VALUES('BOS MUSTERI','2026-01-01 10:00:00','2026-01-01 10:00:00')"); c.commit()
+        bos = self.query("SELECT id FROM musteriler WHERE ad_soyad='BOS MUSTERI'")[0][0]
+        self.assertIn(f"/musteriler/sil/{bos}", self.client.get(f"/musteriler/duzenle/{bos}").get_data(as_text=True))
+
+    def test_panel_baglantilari(self):
+        ie, arac = self._hizli()
+        self.post(f"/is-emirleri/durum/{ie}", {"durum": "Devam Ediyor"})
+        with closing(sqlite3.connect(self.db_path)) as c:
+            c.execute("UPDATE is_emirleri SET gelis_at='2020-01-01 10:00:00' WHERE id=?", (ie,)); c.commit()
+        html = self.client.get("/panel").get_data(as_text=True)
+        self.assertIn("d=devam", html)                           # uyarı Devam Ediyor listesine gider
+        self.assertIn("t=bugun", html)
+        self.assertIn('href="/yeni"', html)
+
+    def test_kaydet_vazgec_geldigi_ekrana_doner(self):
+        ie, arac = self._hizli()
+        # araç sayfasından yeni iş emri: plaka dolu, Vazgeç araç sayfasına
+        h = self.client.get(f"/yeni?plaka=35ABC123&geri=/araclar/{arac}").get_data(as_text=True)
+        self.assertIn('value="35ABC123"', h)
+        self.assertIn(f'id="vazgecLink" href="/araclar/{arac}"', h)
+        # liste/panel'den: form boş
+        self.assertNotIn('value="35ABC123"', self.client.get("/yeni").get_data(as_text=True))
+        # yabancı adres kabul edilmez
+        h = self.client.get("/yeni?geri=https://evil.example/x").get_data(as_text=True)
+        self.assertNotIn("evil", h)
+        # hatalı gönderimde Vazgeç hedefi korunur
+        r = self.post("/is-emirleri/hizli", {"plaka": "", "giris_km": "10", "vazgec": "/panel"})
+        self.assertIn('id="vazgecLink" href="/panel"', r.get_data(as_text=True))
+        # iş emri düzenle: Kaydet geri adresine döner; listedeki Düzenle sekmeyi taşır
+        form = {"arac_id": arac, "gelis_at": "2026-11-17T10:00", "giris_km": "1000", "durum": "Devam Ediyor", "gelis_nedeni": "Akü", "yapilan_islem": "", "notlar": ""}
+        r = self.post(f"/is-emirleri/duzenle/{ie}?geri=/araclar/{arac}", dict(form, geri=f"/araclar/{arac}"))
+        self.assertTrue(r.headers["Location"].endswith(f"/araclar/{arac}"))
+        liste = self.client.get("/is-emirleri?g=acik&d=devam").get_data(as_text=True)
+        self.assertIn(f"/is-emirleri/duzenle/{ie}?geri=", liste)
+        # araç düzenle: Kaydet araç sayfasına (veya geri adresine) döner
+        r = self.post(f"/araclar/duzenle/{arac}", {"plaka": "35ABC123", "musteri_id": self.query("SELECT musteri_id FROM araclar")[0][0], "marka": "Fiat", "geri": "/araclar"})
+        self.assertTrue(r.headers["Location"].endswith("/araclar"))
+
+    def test_qr_servis_karti_musteri_ve_usta_gorunumu(self):
+        ie, arac = self._hizli()
+        token = self.query("SELECT qr_token FROM araclar WHERE id=?", (arac,))[0][0]
+        anon = self.application.app.test_client()                      # girişsiz müşteri
+        r = anon.get(f"/arac/{token}")
+        self.assertEqual(r.status_code, 200)
+        h = r.get_data(as_text=True)
+        self.assertIn("35 ABC 123", h); self.assertNotIn("Yeni İş Emri Aç", h)
+        usta = self.client.get(f"/arac/{token}").get_data(as_text=True)
+        self.assertIn("Yeni İş Emri Aç", usta); self.assertIn("/yeni?plaka=35ABC123", usta)
+        self.assertEqual(self.client.get(f"/arac/{arac}/qr").status_code, 200)   # etiket / QR ekranı ayrı işlev
+
+    def test_araclar_ve_musteriler_listeleri_arama_ve_ekleme(self):
+        ie, arac = self._hizli()
+        l = self.client.get("/araclar?q=ABC").get_data(as_text=True)
+        self.assertIn(f"/araclar/{arac}", l); self.assertIn("Yeni araç kaydet", l)
+        self.assertNotIn(f"/araclar/{arac}", self.client.get("/araclar?q=ZZZ").get_data(as_text=True))
+        m = self.client.get("/musteriler?q=DENEME").get_data(as_text=True)
+        self.assertIn("DENEME USTA", m); self.assertIn("/musteriler/ekle", m)
+        r = self.post("/musteriler/ekle", {"ad_soyad": "Yeni Musteri", "telefon": "0532 000 00 00"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.query("SELECT COUNT(*) FROM musteriler WHERE ad_soyad='YENİ MUSTERI' OR ad_soyad LIKE 'YEN%'")[0][0], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

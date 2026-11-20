@@ -1,0 +1,175 @@
+{% extends 'base.html' %}{% from '_form_makro.html' import marka_sec, form_js %}{% from '_islem_makro.html' import islem_secici %}{% from '_hasar_makro.html' import hasar_bolum %}{% block content %}
+<style>
+.plaka-input{font-size:1.9rem;letter-spacing:2px;font-weight:700;text-align:center;text-transform:uppercase}
+.chip{border-radius:2rem;min-height:44px}
+#yeni>summary{list-style:none}#yeni>summary::-webkit-details-marker{display:none}#chipDetay>summary{list-style:none;cursor:pointer}#chipDetay>summary::-webkit-details-marker{display:none}.kat>summary{cursor:pointer}
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-2"><h4 class="mb-0">➕ Yeni İş Emri</h4><a class="btn-mini" id="geriLink" href="{{geri or url_for('is_emirleri')}}">← Geri</a></div>
+<div class="card shadow-sm mt-2"><div class="card-body">
+<form method="post" action="{{url_for('is_emri_hizli')}}" id="hizliForm" novalidate autocomplete="off" data-api="{{ url_for('api_plaka',plaka='__P__') }}" >
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if hata %}<div class="alert alert-danger fs-5 fw-semibold" role="alert">⛔ {{hata}}</div>{% endif %}
+  <div id="istemciHata" class="alert alert-danger fs-5 fw-semibold d-none" role="alert"></div>
+
+  <label class="form-label fw-semibold" for="plaka">Plaka *</label>
+  <input id="plaka" name="plaka" class="form-control form-control-lg plaka-input" value="{{form.get('plaka','')}}" placeholder="35 ABC 123" required maxlength="14" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next">
+  <div class="form-check ozel-plaka mt-1"><input type="checkbox" class="form-check-input" id="ozel" name="ozel_plaka" value="1" {% if form.get('ozel_plaka') %}checked{% endif %}><label for="ozel" class="form-check-label" title="Biçim kontrolü yapılmaz">Özel / yabancı plaka</label></div>
+  <div id="plakaBilgi" class="mt-2" aria-live="polite"></div>
+
+  <label class="form-label fw-semibold mt-3" for="giris_km">Giriş KM *</label>
+  <input id="giris_km" name="giris_km" class="form-control form-control-lg" inputmode="numeric" pattern="[0-9.]*" value="{{form.get('giris_km','')}}" placeholder="Örn: 185.000" required maxlength="9" enterkeyhint="next">
+
+  <div id="musteriAlan">
+    <label class="form-label fw-semibold mt-3" for="musteri_ad">Müşteri adı</label>
+    <input id="musteri_ad" name="musteri_ad" class="form-control form-control-lg" style="text-transform:uppercase" placeholder="Ad Soyad" value="{{form.get('musteri_ad','')}}" maxlength="100" autocapitalize="words" enterkeyhint="next">
+    <label class="form-label fw-semibold mt-3" for="telefon">Telefon</label>
+    <input id="telefon" name="telefon" class="form-control form-control-lg" type="tel" inputmode="numeric" value="{{form.get('telefon','')}}" placeholder="0532 111 22 33" maxlength="14" enterkeyhint="next">
+  </div>
+
+  {{ islem_secici('gelis_nedeni', form.get('gelis_nedeni',''), 'Ne yapılacak?', sik_islemler, ozel_islemler, islem_kategorileri, url_for('api_islem_ekle'), csrf_token()) }}
+
+  <div id="aracAlan" class="mt-3">
+    <div class="row g-2">
+      <div class="col-6"><label class="form-label fw-semibold">Marka</label>{{ marka_sec(form.get('marka',''), form.get('marka_diger','')) }}</div>
+      <div class="col-6"><label class="form-label fw-semibold" for="model">Model</label><input id="model" class="form-control" name="model" placeholder="Örn: Corsa" value="{{form.get('model','')}}" maxlength="40"></div>
+    </div>
+  </div>
+
+  <details class="mt-3" {% if form.get('notlar') %}open{% endif %}>
+    <summary class="fw-semibold">Not</summary>
+    <input class="form-control mt-1" name="notlar" placeholder="Not" value="{{form.get('notlar','')}}" maxlength="1000" aria-label="Not">
+  </details>
+
+  {{ hasar_bolum(form.get('hasar','')) }}
+
+  <input type="hidden" name="vazgec" id="vazgecAlan" value="{{geri or ''}}">
+  <button class="btn btn-amber btn-lg w-100 py-3 fw-bold mt-4" id="kaydetBtn">✅ İş Emri Aç</button>
+  <a class="btn btn-outline-secondary w-100 mt-2" id="vazgecLink" href="{{geri or url_for('is_emirleri')}}">Vazgeç</a>
+</form>
+</div></div>
+{% endblock %}
+
+{% block scripts %}
+{{ form_js() }}
+
+<script>
+(function(){
+  var form=document.getElementById('hizliForm'), plaka=document.getElementById('plaka'), ozel=document.getElementById('ozel');
+  var bilgi=document.getElementById('plakaBilgi'), alan=document.getElementById('musteriAlan');
+  var ad=document.getElementById('musteri_ad'), tel=document.getElementById('telefon');
+  var nedeni=document.getElementById('gelis_nedeni_ara'), btn=document.getElementById('kaydetBtn');
+  var API=form.dataset.api;
+  var kmAlan=document.getElementById('giris_km');
+  var aracAlan=document.getElementById('aracAlan'), markaSel=aracAlan.querySelector('.marka-sec'), markaDig=aracAlan.querySelector('.marka-diger'), modelIn=document.getElementById('model');
+  var oto=false;   // marka/model kutuları kayıtlı araçtan kendiliğinden dolduruldu mu (kullanıcı elle değiştirirse false)
+  function markaYaz(m){
+    if(!m){ markaSel.value=''; markaDig.value=''; }
+    else if(Array.prototype.some.call(markaSel.options,function(o){return o.value===m;})){ markaSel.value=m; markaDig.value=''; }
+    else { markaSel.value='__diger__'; markaDig.value=m; }
+    markaDig.classList.toggle('d-none',markaSel.value!=='__diger__');
+  }
+  function setArac(goster,d){   // marka/model hep görünür ve isteğe bağlıdır; kayıtlı araçta kayıttaki değerlerle dolar
+    if(d){
+      if(oto||(!markaSel.value&&!modelIn.value)){ markaYaz(d.marka||''); modelIn.value=d.model||''; oto=!!(d.marka||d.model); }
+    } else if(oto){ markaYaz(''); modelIn.value=''; oto=false; }
+  }
+  markaSel.addEventListener('change',function(){ oto=false; });
+  modelIn.addEventListener('input',function(){ oto=false; });
+
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+  function temiz(s){ return s.replace(/[İı]/g,'I').replace(/[Şş]/g,'S').replace(/[Çç]/g,'C').replace(/[Ğğ]/g,'G').replace(/[Öö]/g,'O').replace(/[Üü]/g,'U').toUpperCase().replace(/[^0-9A-Z]/g,''); }
+  // 35ABC123 -> "35 ABC 123"  (il kodu + 1-3 harf + 2-4 rakam)
+  function bicim(s){ var m=/^(\d{1,2})([A-Z]{0,3})(\d{0,4})/.exec(s); return m?[m[1],m[2],m[3]].filter(Boolean).join(' '):s; }
+  var TAM=/^(0[1-9]|[1-7]\d|8[01])[A-Z]{1,3}\d{2,4}$/;
+
+  var tmr=null, tok=0;
+  // Müşteri adı ve telefon HER ZAMAN görünür. Kayıtlı ve dolu bilgi salt okunur gösterilir (yanlışlıkla değişmesin);
+  // telefonu eksik müşteride telefon, "İSİMSİZ" müşteride isim yazılabilir; yeni araçta ikisi de yazılabilir.
+  var elle={ad:ad.value,tel:tel.value}, kilit=false;     // kullanıcının kendi yazdığı değerler (kilitliyken ezilmesin, sonra geri gelsin)
+  ad.addEventListener('input',function(){ if(!ad.readOnly) elle.ad=ad.value; });
+  tel.addEventListener('input',function(){ if(!tel.readOnly) elle.tel=tel.value; });
+  function kilitle(el,deger,neden){ el.readOnly=true; el.value=deger; el.classList.add('salt-okunur'); el.title=neden; el.setAttribute('aria-readonly','true'); }
+  function ac(el,deger,yer){ el.readOnly=false; el.value=deger; el.classList.remove('salt-okunur'); el.removeAttribute('title'); el.removeAttribute('aria-readonly'); el.placeholder=yer; }
+  function setMusteri(d){   // d: kayıtlı araç verisi ya da null (yeni araç / henüz plaka yok)
+    var NEDEN='Kayıtlı müşteri bilgisi (değiştirmek için Müşteriler sayfasını kullan)';
+    if(!d){ if(kilit){ kilit=false; } ac(ad,elle.ad,'Ad Soyad'); ac(tel,elle.tel,'0532 111 22 33'); return; }
+    kilit=true;
+    var isimsiz=String(d.musteri_adi||'').indexOf('İSİMSİZ')===0;
+    if(isimsiz) ac(ad,elle.ad,'İSİMSİZ kayıtlı: istersen ismi yaz'); else kilitle(ad,d.musteri_adi||'',NEDEN);
+    if(d.telefon) kilitle(tel,d.telefon,NEDEN); else ac(tel,elle.tel,'Telefon kayıtlı değil: istersen yaz');
+  }
+  function goster(d,p){
+    if(d&&d.bulundu){
+      var h='<div class="alert alert-success mb-0"><strong>✔ '+esc(d.musteri_adi)+'</strong>'+(d.telefon?' · '+esc(d.telefon):'')+((d.marka||d.model)?'<br>'+esc((d.marka+' '+d.model).trim()):'')+'</div>';
+      if(d.son_gelis) h=h.replace('</div>','<div class="small mt-1">Son geliş: '+esc(d.son_gelis)+(d.son_islem?' · '+esc(d.son_islem):'')+(d.son_km?' · '+esc(Number(d.son_km).toLocaleString('tr-TR'))+' km':'')+'</div></div>');
+      else h=h.replace('</div>','<div class="small mt-1">Bu araç için daha önce iş emri yok.</div></div>');
+      kmAlan.placeholder=d.son_km?('Son km: '+Number(d.son_km).toLocaleString('tr-TR')):'Örn: 185.000';
+      if(d.acik_is_emri>0) h+='<div class="alert alert-warning mt-2 mb-0">⚠ Bu araçta zaten '+d.acik_is_emri+' açık iş emri var.</div>';
+      bilgi.innerHTML=h; setMusteri(d); setArac(true,d);
+    } else {
+      setMusteri(null); setArac(true,null); kmAlan.placeholder='Örn: 185.000';
+      bilgi.innerHTML=(d&&p&&(ozel.checked||TAM.test(p)))?'<div class="plaka-yeni">➕ Yeni araç · kaydedilecek</div>':'';
+    }
+  }
+  function ara(){
+    clearTimeout(tmr); var p=temiz(plaka.value);
+    if(p.length<5){ goster(null); return; }
+    tmr=setTimeout(function(){
+      var my=++tok;
+      fetch(API.replace('__P__',encodeURIComponent(p)),{credentials:'same-origin'})
+        .then(function(r){return r.json();})
+        .then(function(d){ if(my===tok) goster(d,p); })
+        .catch(function(){ if(my===tok) goster(null); });
+    },300);
+  }
+  function bicimle(){ var p=temiz(plaka.value); plaka.value=ozel.checked?p:bicim(p); }
+  plaka.addEventListener('input',function(){ bicimle(); ara(); });
+  ozel.addEventListener('change',function(){ bicimle(); ara(); });
+
+  ad.addEventListener('input',function(){ var p=ad.selectionStart; ad.value=ad.value.toLocaleUpperCase('tr-TR'); try{ad.setSelectionRange(p,p);}catch(e){} });
+  kmAlan.addEventListener('input',function(){ var d=kmAlan.value.replace(/\D/g,'').slice(0,7); kmAlan.value=d?Number(d).toLocaleString('tr-TR'):''; });
+  tel.addEventListener('input',function(){
+    var d=tel.value.replace(/\D/g,'');
+    if(d.indexOf('90')===0&&d.length>=12) d='0'+d.slice(2);
+    else if(d&&d[0]!=='0') d='0'+d;
+    d=d.slice(0,11);
+    tel.value=[d.slice(0,4),d.slice(4,7),d.slice(7,9),d.slice(9,11)].filter(Boolean).join(' ');
+  });
+
+  var eh=document.getElementById('istemciHata');
+  // Hata mesajı doğrudan hatalı alanın altında çıkar (telefonda sayfanın üstünde kalıp gözden kaçmasın)
+  function hataTemizle(){ form.querySelectorAll('.alan-hata').forEach(function(x){ x.remove(); }); form.querySelectorAll('.is-invalid').forEach(function(x){ x.classList.remove('is-invalid'); }); }
+  function hataGoster(m,el){
+    hataTemizle(); eh.classList.add('d-none');
+    var d=document.createElement('div'); d.className='alan-hata'; d.setAttribute('role','alert'); d.textContent='⛔ '+m;
+    el.classList.add('is-invalid'); el.insertAdjacentElement('afterend',d);
+    el.scrollIntoView({block:'center',behavior:'instant'}); el.focus({preventScroll:true});
+    el.addEventListener('input',hataTemizle,{once:true});
+  }
+  form.addEventListener('submit',function(e){
+    hataTemizle(); eh.classList.add('d-none');
+    var p=temiz(plaka.value);
+    if(!p){ e.preventDefault(); return hataGoster('Plaka gerekli.',plaka); }
+    if(!ozel.checked&&!TAM.test(p)){ e.preventDefault(); return hataGoster('Plaka eksik veya hatalı. Örnek: 35 ABC 123',plaka); }
+    if(!kmAlan.value.replace(/\D/g,'')){ e.preventDefault(); return hataGoster('Giriş KM zorunludur.',kmAlan); }
+    if(!tel.readOnly){   // telefon isteğe bağlı; yazıldıysa 11 haneli olmalı (kayıtlı/salt okunur değer denetlenmez)
+      var td=tel.value.replace(/\D/g,'');
+      if(td&&td.length!==11){ e.preventDefault(); return hataGoster('Telefon 11 haneli olmalı (örnek: 0532 111 22 33) ya da boş bırak.',tel); }
+    }
+    btn.disabled=true; btn.textContent='Kaydediliyor...';
+  });
+  window.addEventListener('pageshow',function(){ btn.disabled=false; btn.textContent='✅ İş Emri Aç'; });
+
+  bicimle(); ara();
+  // Sayfa açılınca imleç doğru yere: plaka doluysa (araçtan gelindiyse) km'ye, boşsa plakaya
+  setTimeout(function(){ (plaka.value?kmAlan:plaka).focus(); },150);
+  // Vazgeç / Geri: geldiği ekrana döner (araç sayfası, panel, liste...). Adres açıkça verilmediyse önceki sayfa kullanılır.
+  (function(){
+    var gA=document.getElementById('vazgecAlan'); if(gA.value) return;
+    try{ var u=new URL(document.referrer); if(u.origin===location.origin && u.pathname!=='/yeni' && u.pathname!=='/is-emirleri/hizli'){ var t=u.pathname+u.search; gA.value=t; document.getElementById('vazgecLink').href=t; document.getElementById('geriLink').href=t; } }catch(e){}
+  })();
+})();
+</script>
+{% include '_islem_js.html' %}
+{% endblock %}

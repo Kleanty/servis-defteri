@@ -1,0 +1,53 @@
+flowchart TD
+  classDef sayfa fill:#e8f5ee,stroke:#1f8f5f,color:#141615
+  classDef yeni fill:#fff3bf,stroke:#d9a400,stroke-width:3px,color:#141615
+  classDef islem fill:#eef2f7,stroke:#64748b,color:#141615
+  classDef pub fill:#fde8e8,stroke:#d62828,color:#141615
+
+  MENU["Alt menü (telefon) / üst menü (bilgisayar)<br/>Panel · İş Emirleri · ➕ Yeni · Araçlar · Müşteriler"]:::islem
+  PANEL["PANEL /panel<br/>arama · ➕ Yeni · Açık · Bugün teslim · Bugün gelen<br/>⚠️ N gündür (yalnız Devam Ediyor)"]:::sayfa
+  LISTE["İŞ EMİRLERİ /is-emirleri<br/>Açık(Hepsi · Devam · Beklemede) · Teslim(Bugün · Son 100) · Hepsi · arama<br/>kart: İşe Başla/Teslim Et · 📞 · 💬 · Düzenle"]:::sayfa
+  YENI["➕ YENİ İŞ EMRİ /yeni<br/>plaka → km → işlem çipleri → not · hasar<br/>(?plaka= ile plaka+müşteri otomatik dolar)"]:::yeni
+  ARAMA["ARAMA /ara<br/>araç + müşteri sonuçları"]:::sayfa
+  ARACLAR["ARAÇLAR /araclar<br/>plaka/müşteri araması · ➕ Yeni araç kaydet"]:::sayfa
+  ARAC["ARAÇ SAYFASI /araclar/id<br/>➕ Yeni İş Emri · 📞 · 💬 · Etiket · QR Kartı · Müşteri<br/>servis geçmişi · altta Aracı düzenle"]:::yeni
+  ARACDUZ["ARAÇ DÜZENLE<br/>(Sil burada)"]:::sayfa
+  MUS["MÜŞTERİLER /musteriler<br/>arama · ➕ Yeni müşteri"]:::sayfa
+  MUSDETAY["MÜŞTERİNİN ARAÇLARI<br/>/araclar?musteri=id (birden fazla araç)"]:::sayfa
+  MUSDUZ["MÜŞTERİ DÜZENLE<br/>(Sil burada; aracı varsa silinmez)"]:::sayfa
+  DUZ["İŞ EMRİ DÜZENLE<br/>üstte araç + müşteri + 📞💬 · durum 3 düğme<br/>Yapılan işlem (API için) · altta Kaydet · Vazgeç · Sil"]:::yeni
+  ETIKET["ETİKET / QR /arac/id/qr<br/>fiziksel etiket yazdır"]:::sayfa
+  QRC["QR ÇIKAR /qr-cikar<br/>Web sitesi · Instagram · eklenen linkler: ad + [Önizle] + [Sil]<br/>Önizle → önizleme + adet + Yazıcıdan Çıkart · altta Link ekle"]:::sayfa
+  QR["QR SERVİS KARTI /arac/token<br/>MÜŞTERİ okutunca: araç + geçmiş + usta ile iletişim/WhatsApp<br/>usta girişliyse: Ara · Haber Et · Yeni İş Emri Aç"]:::pub
+
+  MENU --> PANEL & LISTE & YENI & ARACLAR & MUS
+  MENU -->|"üst menü: QR ikonu"| QRC
+  PANEL -->|"➕"| YENI
+  PANEL -->|"Açık · ⚠️ N gündür · Bugün teslim"| LISTE
+  PANEL -->|"Bugün gelen satırı"| ARAC
+  PANEL -->|"arama"| ARAMA
+  ARAMA --> ARAC
+  ARAMA -->|"plaka yoksa Yeni İş Emri"| YENI
+  ARACLAR -->|"araç seç"| ARAC
+  ARACLAR -->|"kart: 📋 İş Emri Aç"| YENI
+  MUS -->|"müşteri seç"| MUSDETAY
+  MUS -->|"Düzenle"| MUSDUZ
+  MUSDETAY --> ARAC
+  YENI -->|"Kaydet: kayıtlı araç"| LISTE
+  YENI -->|"Kaydet: YENİ araç"| ETIKET
+  YENI -->|"Vazgeç / Geri = geldiği ekran"| MENU
+  ETIKET -->|"işe devam"| LISTE
+  LISTE -->|"plaka / müşteri"| ARAC
+  LISTE -->|"Düzenle"| DUZ
+  LISTE -->|"İşe Başla · Teslim Et"| LISTE
+  ARAC -->|"Yeni İş Emri (plaka dolu)"| YENI
+  ARAC -->|"geçmiş kaydı"| DUZ
+  ARAC -->|"Etiket"| ETIKET
+  ARAC -->|"QR Kartı"| QR
+  ARAC -->|"Müşteri"| MUSDUZ
+  ARAC -->|"Aracı düzenle"| ARACDUZ
+  ARACDUZ -->|"Kaydet / Vazgeç"| ARAC
+  DUZ -->|"araç başlığı"| ARAC
+  DUZ -->|"Kaydet / Vazgeç = geldiği ekran"| LISTE
+  QR -->|"usta: Yeni İş Emri Aç"| YENI
+  QR -->|"usta: kayıt düzenle"| DUZ

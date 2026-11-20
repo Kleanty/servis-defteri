@@ -1,0 +1,16 @@
+{# Ortak araç kartı (Araçlar ve Arama sayfaları aynı kartı kullanır). Kullanım: {% from '_arac_kart.html' import arac_kart %}{{ arac_kart(a, True) }} #}
+{% macro arac_kart(a, musteri_butonu=True, geri='') %}
+<div class="col"><div class="card shadow-sm h-100"><div class="card-body">
+  <a class="text-decoration-none text-reset d-block" href="{{url_for('arac_detay',arac_id=a.id)}}" aria-label="{{a.plaka|plaka_goster}} araç sayfası">
+    <div class="fs-3 fw-bold lh-1 text-nowrap">{{a.plaka|plaka_goster}} <span class="small-muted fs-6">›</span></div><div class="fw-semibold mt-1">{{a.ad_soyad}}</div>
+    {% set bilgi=[] %}{% if a.marka or a.model %}{% set _=bilgi.append(((a.marka or '')~' '~(a.model or ''))|trim) %}{% endif %}{% if a.model_yili %}{% set _=bilgi.append(a.model_yili|string) %}{% endif %}{% if a.yakit_tipi %}{% set _=bilgi.append(a.yakit_tipi) %}{% endif %}{% if a.kilometre %}{% set _=bilgi.append('{:,}'.format(a.kilometre).replace(',','.')~' km') %}{% endif %}
+    <div class="small-muted">{{ bilgi|join(' · ') if bilgi else 'Araç bilgisi girilmemiş' }}</div>
+  </a>
+  <div class="d-grid gap-2 mt-3" style="grid-template-columns:{{ '3fr 1fr 1fr' if a.telefon|tel_ara else '1fr' }}">
+    <a class="btn btn-amber fw-bold" style="min-height:48px" href="{{url_for('yeni_is_emri',plaka=a.plaka,geri=geri or None)}}">📋 İş Emri Aç</a>
+    {% if a.telefon|tel_ara %}<a class="btn btn-outline-primary" href="{{a.telefon|tel_ara}}" aria-label="Ara">📞</a><a class="btn btn-outline-success" target="_blank" rel="noopener" href="{{a.telefon|wa_tel}}" aria-label="WhatsApp">💬</a>{% endif %}
+  </div>
+  <div class="d-flex gap-2 mt-2"><a class="btn-mini flex-fill justify-content-center" href="{{url_for('arac_qr',arac_id=a.id)}}">🏷️ Etiket</a><a class="btn-mini flex-fill justify-content-center" href="{{url_for('arac_duzenle',arac_id=a.id,geri=geri or None)}}">✏️ Düzenle</a></div>
+  {% if musteri_butonu %}<a class="btn btn-outline-primary w-100 mt-2" style="min-height:46px;border-radius:12px" href="{{url_for('musteri_duzenle',musteri_id=a.musteri_id)}}">👤 Müşteri Bilgilerine Git</a>{% endif %}
+</div></div></div>
+{% endmacro %}

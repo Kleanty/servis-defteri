@@ -1,0 +1,153 @@
+<script>
+(function(){
+  // İşlem seçici: etiket (chip) girişi. Görünür kutu YALNIZ aranan kelimeyi tutar; seçilenler etiket olarak üstte durur,
+  // forma giden değer gizli alandadır ("a, b, c"). Yazarken yalnız sonuçlar görünür, kutu ekranda yerinde kalır.
+  function fold(x){ return String(x||'').replace(/İ/g,'i').replace(/I/g,'i').replace(/ı/g,'i').toLowerCase().replace(/ş/g,'s').replace(/ç/g,'c').replace(/ğ/g,'g').replace(/ö/g,'o').replace(/ü/g,'u').replace(/[âàá]/g,'a').replace(/[îì]/g,'i').replace(/[ûù]/g,'u'); }
+  var SONUC_MAX=8;   // mobilde 4-8 öneri yeterli; fazlası kaydırma ister
+  function kur(root){
+    var input=root.querySelector('.is-input'), deger=root.querySelector('.is-deger'), sik=root.querySelector('.sik-serit'), secilen=root.querySelector('.secilen');
+    var hataEl=root.querySelector('.is-hata'), bilgiEl=root.querySelector('.is-bilgi'), ekleBtn=root.querySelector('.ekle-btn');
+    var sonuc=root.querySelector('.is-sonuc'), sonucListe=root.querySelector('.is-sonuc-liste'), sonucBos=root.querySelector('.is-sonuc-bos'), listeKutu=root.querySelector('.is-liste');
+    var kats=Array.prototype.slice.call(root.querySelectorAll('.kat')), ozelKat=root.querySelector('.ozel-kat'), ozelListe=root.querySelector('.ozel-liste');
+    var chipler=Array.prototype.slice.call(root.querySelectorAll('[data-chip]'));
+    chipler.forEach(function(b){ b._f=fold(b.dataset.chip); });
+    var secili=deger.value.split(',').map(function(x){return x.trim();}).filter(Boolean);
+    var sira=0, gosterilen=[];       // sonuç listesinde vurgulu satır (Enter bunu seçer)
+
+    function kucuk(x){ return x.toLocaleLowerCase('tr-TR'); }
+    function son(){ return input.value.trim(); }
+    function adlar(){ var m={}; chipler.forEach(function(b){ m[b._f]=b.dataset.chip; }); return Object.keys(m).map(function(k){return m[k];}); }
+    function var_mi(ad){ return secili.some(function(x){return fold(x)===fold(ad);}); }
+    function rozet(el,n){ el.textContent=n; el.classList.toggle('d-none',!n); }
+    function hata(m){ hataEl.textContent=m||''; hataEl.classList.toggle('d-none',!m); if(m) bilgi(''); }
+    function bilgi(m){ bilgiEl.textContent=m||''; bilgiEl.classList.toggle('d-none',!m); }
+    // Kutunun ekrandaki yeri sabit kalsın: üstte etiket/çip açılıp kapanınca sayfa kaymasın
+    function sabit(fn){ var t0=input.getBoundingClientRect().top; fn(); var d=input.getBoundingClientRect().top-t0; if(d) window.scrollBy({top:d,left:0,behavior:'instant'}); }
+    // Klavye açıkken sonuçlar ve "listeye ekle" düğmesi görünen alanın içinde kalsın; kutu en fazla üstteki 70px'e çıkar
+    function gorunsun(){
+      if(!son()||sonuc.classList.contains('d-none')) return;
+      var vv=window.visualViewport, ust=vv?vv.offsetTop:0, vh=vv?vv.height:window.innerHeight;
+      var r=sonuc.getBoundingClientRect(), ri=input.getBoundingClientRect();
+      var kay=Math.min(r.bottom-(ust+vh-8), ri.top-(ust+70)); if(kay>0) window.scrollBy({top:kay,left:0,behavior:'instant'});
+    }
+
+    function etiketler(){
+      secilen.innerHTML=''; secilen.classList.toggle('d-none',!secili.length);
+      secili.forEach(function(t,i){
+        var b=document.createElement('button'); b.type='button'; b.className='btn btn-primary rounded-pill etiket'; b.setAttribute('aria-label',t+' sil');
+        b.textContent=t+'  ✕'; b.addEventListener('click',function(){ var x=secili.slice(); x.splice(i,1); yaz(x); });
+        secilen.appendChild(b);
+      });
+    }
+    function durum(){
+      var l=secili.map(kucuk);
+      chipler.forEach(function(b){
+        var on=l.indexOf(kucuk(b.dataset.chip))!==-1;
+        b.classList.toggle('btn-primary',on); b.classList.toggle('btn-outline-secondary',!on); b.setAttribute('aria-pressed',on?'true':'false');
+      });
+      kats.forEach(function(k){ rozet(k.querySelector('.kat-sayi'),k.querySelectorAll('.btn-primary').length); });
+      etiketler();
+    }
+    function yaz(l){ sabit(function(){ secili=l; deger.value=l.join(', '); input.value=''; durum(); }); filtrele(); }
+
+    function sonucCip(a,k){
+      var b=document.createElement('button'); b.type='button'; b.className='btn chip sonuc-cip '+(var_mi(a)?'btn-primary':'btn-outline-secondary')+(k===sira?' aktif':''); b.textContent=a;
+      b.addEventListener('click',function(){ if(var_mi(a)){ var x=secili.filter(function(y){return fold(y)!==fold(a);}); yaz(x); } else yaz(secili.concat([a])); input.focus({preventScroll:true}); });
+      return b;
+    }
+    function filtrele(){
+      var q=fold(son()).trim(), tam=false, esles=[];
+      if(q){
+        adlar().forEach(function(a){ var f=fold(a); if(f===q) tam=true; if(f.indexOf(q)!==-1) esles.push(a); });
+        esles.sort(function(x,y){ var ex=fold(x)===q?0:fold(x).indexOf(q)===0?1:2, ey=fold(y)===q?0:fold(y).indexOf(q)===0?1:2; return ex-ey||x.localeCompare(y,'tr'); });
+      }
+      gosterilen=esles.slice(0,SONUC_MAX); if(sira>=gosterilen.length) sira=0;
+      var ekleGoster=!!q&&q.length>=2&&!tam;
+      sabit(function(){
+        sik.classList.toggle('d-none',!!q); listeKutu.classList.toggle('d-none',!!q);   // yazarken yalnız sonuçlar görünür
+        sonuc.classList.toggle('d-none',!q);
+        sonucListe.innerHTML='';
+        gosterilen.forEach(function(a,k){ sonucListe.appendChild(sonucCip(a,k)); });
+        if(q&&esles.length>SONUC_MAX){ var d=document.createElement('span'); d.className='small-muted align-self-center'; d.textContent='+'+(esles.length-SONUC_MAX)+' tane daha: yazmaya devam et'; sonucListe.appendChild(d); }
+        sonucBos.classList.toggle('d-none',!q||esles.length>0);
+        ekleBtn.classList.toggle('d-none',!ekleGoster);
+        ekleBtn.classList.toggle('btn-success',!esles.length); ekleBtn.classList.toggle('btn-outline-success',!!esles.length);   // listede benzeri varsa ekleme ikincil
+        if(ekleGoster) ekleBtn.textContent='➕ “'+son()+'” listeye ekle';
+      });
+      if(q) gorunsun();
+      return {q:q,tam:tam,esles:esles};
+    }
+
+    var duzenleBtn=root.querySelector('.ozel-duzenle'), ozelIpucu=root.querySelector('.ozel-ipucu');
+    function sil(b){
+      var t=b.dataset.chip;
+      if(!window.confirm('“'+t+'” listenden silinsin mi?')) return;
+      fetch(root.dataset.ekle.replace('islem-ekle','islem-sil'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':root.dataset.csrf},body:JSON.stringify({ad:t})})
+        .then(function(r){return r.json();})
+        .then(function(d){
+          if(!d.ok){ hata(d.hata||'Silinemedi.'); return; }
+          var i=chipler.indexOf(b); if(i>-1) chipler.splice(i,1); b.remove();
+          if(!ozelListe.querySelector('[data-chip]')){ ozelKat.classList.remove('duzenle-modu'); if(ozelIpucu) ozelIpucu.classList.add('d-none'); if(duzenleBtn) duzenleBtn.classList.add('d-none'); }
+          filtrele(); hata('');
+        })
+        .catch(function(){ hata('Bağlantı hatası, tekrar dene.'); });
+    }
+    if(duzenleBtn) duzenleBtn.addEventListener('click',function(){
+      var a=ozelKat.classList.toggle('duzenle-modu');
+      duzenleBtn.textContent=a?'✔ Bitti':'✎ Listemi düzenle'; if(ozelIpucu) ozelIpucu.classList.toggle('d-none',!a);
+      Array.prototype.forEach.call(ozelListe.querySelectorAll('[data-chip]'),function(c){ c.classList.toggle('btn-outline-danger',a); c.classList.toggle('btn-outline-secondary',!a); });
+    });
+    function tikla(b){
+      if(ozelKat.classList.contains('duzenle-modu') && ozelListe.contains(b)){ sil(b); return; }
+      var t=b.dataset.chip;
+      yaz(var_mi(t)?secili.filter(function(y){return fold(y)!==fold(t);}):secili.concat([t])); hata(''); bilgi('');
+    }
+    chipler.forEach(function(b){ b.addEventListener('click',function(){ tikla(b); }); });
+    function yerles(ad){ if(!var_mi(ad)) secili=secili.concat([ad]); yaz(secili); input.focus({preventScroll:true}); }   // aynı işlem iki kez seçilmez
+    var bekle=false;
+    function ekle(ad){
+      ad=ad.trim(); if(!ad||bekle) return; bekle=true;
+      fetch(root.dataset.ekle,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':root.dataset.csrf},body:JSON.stringify({ad:ad})})
+        .then(function(r){return r.json();})
+        .then(function(d){
+          bekle=false;
+          if(!d.ok){ hata(d.hata||'Eklenemedi.'); return; }
+          if(!chipler.some(function(b){return b._f===fold(d.ad);})){
+            var b=document.createElement('button'); b.type='button'; b.className='btn btn-outline-secondary chip'; b.dataset.chip=d.ad; b._f=fold(d.ad); b.setAttribute('aria-pressed','false'); b.textContent=d.ad;
+            b.addEventListener('click',function(){ tikla(b); });
+            ozelListe.appendChild(b); ozelKat.classList.remove('d-none'); if(duzenleBtn) duzenleBtn.classList.remove('d-none'); chipler.push(b);
+          }
+          yerles(d.ad); hata(''); bilgi('“'+d.ad+'” listene eklendi ve seçildi.');
+        })
+        .catch(function(){ bekle=false; hata('Bağlantı hatası, tekrar dene.'); });
+    }
+    ekleBtn.addEventListener('click',function(){ ekle(son()); });
+    // Sonuca / düğmeye dokununca kutu odağı kaybetmesin: klavye kapanıp sayfa zıplamasın, dokunuş yanlış yere düşmesin
+    sonuc.addEventListener('mousedown',function(e){ e.preventDefault(); });
+    input.addEventListener('input',function(){ bilgi(''); sira=0; filtrele(); });
+    input.addEventListener('keydown',function(e){
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+        if(!gosterilen.length) return; e.preventDefault();
+        sira=(sira+(e.key==='ArrowDown'?1:-1)+gosterilen.length)%gosterilen.length;
+        Array.prototype.forEach.call(sonucListe.querySelectorAll('.sonuc-cip'),function(b,k){ b.classList.toggle('aktif',k===sira); }); return;
+      }
+      if(e.key==='Escape'){ input.value=''; filtrele(); return; }
+      if(e.key!=='Enter') return;
+      var r=filtrele(); if(!r.q) return;              // kutu boşsa Enter formu eskisi gibi gönderir
+      e.preventDefault();
+      var tamAd=adlar().filter(function(a){ return fold(a)===r.q; })[0];
+      if(tamAd) yerles(tamAd);                         // tam eşleşme
+      else if(r.esles.length) yerles(gosterilen[sira]||r.esles[0]);   // vurgulu (varsayılan: ilk) sonuç
+      else if(son().length>=2) ekle(son());            // listede hiç yoksa: Enter ile yeni ekle
+    });
+    // Klavye açıkken alt menü gizlenir (sonuçlarla yarışmasın); odak gelince sonuçlar görünür yere alınır
+    input.addEventListener('focus',function(){ document.body.classList.add('klavye'); setTimeout(gorunsun,300); });
+    input.addEventListener('blur',function(){ setTimeout(function(){ if(document.activeElement!==input) document.body.classList.remove('klavye'); },200); });
+    if(window.visualViewport) window.visualViewport.addEventListener('resize',function(){ if(document.activeElement===input) gorunsun(); });
+    // Gönderirken yazılıp seçilmemiş kelime kaybolmasın: son işlem olarak eklenir
+    var f=input.form; if(f) f.addEventListener('submit',function(){ var k=son(); if(k&&!var_mi(k)){ secili=secili.concat([k]); input.value=''; durum(); } deger.value=secili.join(', '); });
+    durum(); filtrele();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-islem-secici]'),kur);
+})();
+</script>

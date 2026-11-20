@@ -7,7 +7,10 @@ data/
 ILK_SIFRE.txt
 .password_hash
 .secret_key
-deploy/servis-defteri.service
+install/servis-defteri.service
+install/servis-defteri-yedek.service
+install/servis-defteri-yedek.timer
+install/servis-defteri-usb.service
 
 # Python / ortam
 venv/
@@ -18,10 +21,10 @@ __pycache__/
 .pytest_cache/
 
 # Yerel logo (kendi logon)
-static/logo.png
-static/logo.jpg
-static/logo.svg
-static/logo.webp
+app/static/logo.png
+app/static/logo.jpg
+app/static/logo.svg
+app/static/logo.webp
 
 # Yedekler / editör
 *.bak

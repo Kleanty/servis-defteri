@@ -1,0 +1,28 @@
+{% extends 'base.html' %}{% from '_islem_makro.html' import islem_secici %}{% from '_hasar_makro.html' import hasar_bolum %}{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2"><h4 class="mb-0">📋 İş Emri Düzenle</h4><a class="btn-mini" href="{{geri or url_for('is_emirleri')}}">← Geri</a></div>
+<div class="card shadow-sm mb-3"><div class="card-body py-3">
+  <a class="text-decoration-none text-reset" href="{{url_for('arac_detay',arac_id=ust.id)}}"><span class="fs-2 fw-bold lh-1">{{ust.plaka|plaka_goster}}</span> <span class="small-muted">›</span><div class="fw-semibold">{{ust.ad_soyad}}{% if ust.marka or ust.model %} <span class="small-muted fw-normal">· {{((ust.marka or '')~' '~(ust.model or ''))|trim}}</span>{% endif %}</div></a>
+  {% if ust.telefon|tel_ara %}<div class="d-flex gap-2 mt-2"><a class="btn btn-outline-primary flex-fill" href="{{ust.telefon|tel_ara}}">📞 Ara</a><a class="btn btn-outline-success flex-fill" target="_blank" rel="noopener" href="{{ust.telefon|wa_tel}}">💬 WhatsApp</a></div>{% endif %}
+</div></div>
+<form method="post" class="card p-3" autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="geri" value="{{geri or ''}}">
+  <details class="mb-2"><summary class="small-muted" style="cursor:pointer">Aracı değiştir (yanlış araca açıldıysa)</summary>
+  <select class="form-select mt-1" id="arac_id" name="arac_id" aria-label="Araç">{% for a in arac_listesi %}<option value="{{a.id}}" {% if a.id==i.arac_id %}selected{% endif %}>{{a.plaka|plaka_goster}} — {{a.ad_soyad}}</option>{% endfor %}</select></details>
+  <div class="row g-2">
+    <div class="col-md-4"><label class="form-label" for="gelis_at">Geliş</label><input class="form-control" id="gelis_at" type="datetime-local" name="gelis_at" value="{{(i.gelis_at|replace(' ','T'))[:16] if i.gelis_at else ''}}"></div>
+    <div class="col-md-2"><label class="form-label" for="giris_km">Giriş KM *</label><input class="form-control" id="giris_km" name="giris_km" inputmode="numeric" required value="{{i.giris_km or ''}}"></div>
+    <div class="col-md-4"><label class="form-label" for="gidis_at">Gidiş</label><input class="form-control" id="gidis_at" type="datetime-local" name="gidis_at" value="{{(i.gidis_at|replace(' ','T'))[:16] if i.gidis_at else ''}}"></div>
+  </div>
+  <div class="form-label mt-3 mb-1" id="durumEt">Durum</div>
+  <div class="btn-group w-100" role="group" aria-labelledby="durumEt">{% for d in durum_secenekleri %}<input type="radio" class="btn-check" name="durum" id="durum{{loop.index}}" value="{{d}}" autocomplete="off" {% if d==i.durum %}checked{% endif %}><label class="btn btn-outline-{{ {'Beklemede':'secondary','Devam Ediyor':'primary','Tamamlandı':'success'}.get(d,'secondary') }} py-3 fw-semibold" for="durum{{loop.index}}">{{ {'Beklemede':'⏸ Beklemede','Devam Ediyor':'▶ Devam','Tamamlandı':'✔ Teslim'}.get(d,d) }}</label>{% endfor %}</div>
+  {{ islem_secici('gelis_nedeni', i.gelis_nedeni, 'Geliş nedeni', sik_islemler, ozel_islemler, islem_kategorileri, url_for('api_islem_ekle'), csrf_token()) }}
+  <label class="form-label mt-3" for="yapilan_islem">Yapılan işlem <span class="small-muted">(farklıysa yaz; boşsa yukarıdaki geliş nedeni görünür)</span></label>
+  <input class="form-control" id="yapilan_islem" name="yapilan_islem" maxlength="500" placeholder="Yapılan işlemi yaz…" value="{{i.yapilan_islem or ''}}">
+  <label class="form-label mt-3" for="notlar">Not</label>
+  <textarea class="form-control" id="notlar" name="notlar" rows="2" placeholder="Not">{{i.notlar or ''}}</textarea>
+  {{ hasar_bolum(i.hasar) }}
+  <div class="small-muted mt-2">Oluşturma: {{i.olusturuldu_at|zaman}} · Son düzenleme: {{i.guncellendi_at|zaman}}</div>
+  <div class="d-flex gap-2 mt-2"><button class="btn btn-primary btn-lg flex-fill">Kaydet</button><a class="btn btn-outline-secondary btn-lg" href="{{geri or url_for('is_emirleri')}}">Vazgeç</a></div>
+</form>
+<form method="post" action="{{url_for('is_emri_sil',is_emri_id=i.id)}}" class="mt-4 mb-4" data-confirm="Bu iş emri silinsin mi? (30 gün içinde Silinenler sayfasından geri alınabilir)"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-danger w-100 py-2">🗑️ Bu iş emrini sil</button></form>
+{% include '_islem_js.html' %}{% endblock %}

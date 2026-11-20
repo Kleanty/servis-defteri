@@ -1,6 +1,7 @@
 # Servis Defteri Entegrasyon API (kısa özet)
 
 Dış sistemin (ör. muhasebe programı) gönderdiği kaydı, ustanın Servis Defteri'nde açtığı iş emriyle eşleştirir. **Yeni iş emri açmaz.**
+**Adım adım rehber (kurulum, gerçek senaryolar, hata yönetimi, örnek kodlar):** `API-REHBER.md` / `Servis-Defteri-API-Rehber.pdf`
 Tam belge: `Servis-Defteri-Entegrasyon-API.pdf` (örnek kodlarla) · makine-okunur: `openapi.yaml` · örnekler: `ornekler/`
 
 - `POST https://alanadiniz.com/api/v1/is-emirleri` · `GET /api/v1/saglik`
@@ -13,9 +14,9 @@ Tam belge: `Servis-Defteri-Entegrasyon-API.pdf` (örnek kodlarla) · makine-okun
 ## .env ayarları
 `ENTEGRASYON_API_ANAHTARI` (kurulum otomatik üretir; boşsa API kapalı) · `ENTEGRASYON_KM_TOLERANS=50` · `ENTEGRASYON_GUN_ARALIGI=5` · `ENTEGRASYON_KAYIT_NO_ZORUNLU=0` · `ENTEGRASYON_HTTPS_ZORUNLU=1` · `ENTEGRASYON_YENI_KAYIT=0`
 
-Not: HTTPS denetimi, önündeki tünel/ters vekilin gönderdiği `X-Forwarded-Proto` (Cloudflare'de `CF-Visitor`) başlığına bakar. Uygulamaya doğrudan (vekilsiz, yerel ağdan) gelen istekte bu başlık olmadığı için `http` olduğu anlaşılamaz ve istek kabul edilir; internete her zaman tünel/vekil üzerinden aç.
+Not: Aynı bilgisayardaki tünel/vekil (cloudflared vb.) varsayılan olarak güvenilir; ayrı makinedeki vekil için `.env` içinde `TRUSTED_PROXY_IPS` ayarla. `not` alanı yerine `notlar` adı da kabul edilir. HTTPS denetimi, önündeki tünel/ters vekilin gönderdiği `X-Forwarded-Proto` (Cloudflare'de `CF-Visitor`) başlığına bakar. Uygulamaya doğrudan (vekilsiz, yerel ağdan) gelen istekte bu başlık olmadığı için `http` olduğu anlaşılamaz ve istek kabul edilir; internete her zaman tünel/vekil üzerinden aç.
 
 ## Test
-`windows\API-DENEME.bat` içindeki internet testi geçiyorsa (6/6) dışarıdan erişim ve güvenlik çalışıyordur. Dışarıdan 403 gelirse sebep uygulama değil Cloudflare'dir (Security → Events).
-`windows\API-DENEME.bat` (demo kayıtlarla 17 senaryo, nerede hata olduğunu söyler) · `python scripts\entegrasyon_deneme.py --temizle` demo kayıtları siler.
-Başka bir bilgisayardan tek kayıt göndermek için: `DISARIDAN-GONDER\DISARIDAN-GONDER.bat`.
+**SERVIS-DEFTERI.bat → 7) API testi** içindeki internet testi geçiyorsa (6/6) dışarıdan erişim ve güvenlik çalışıyordur. Dışarıdan 403 gelirse sebep uygulama değil Cloudflare'dir (Security → Events).
+**SERVIS-DEFTERI.bat → 7) API testi** (demo kayıtlarla 17 senaryo, nerede hata olduğunu söyler) · `python scripts\entegrasyon_deneme.py --temizle` demo kayıtları siler.
+Başka bir bilgisayardan tek kayıt göndermek için: `tools\DISARIDAN-GONDER.bat`.

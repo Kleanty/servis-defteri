@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Yedekten geri yükleme (uygulama DURMUŞ olmalı; YEDEKTEN-GERI-YUKLE.bat bunu halleder).
-Kaynaklar: bu bilgisayardaki yedekler, USB bellek (SERVISYEDEK), Google Drive. Mevcut veritabanı silinmez: servis_ONCEKI_<tarih>.db olarak yanına saklanır.
+"""Yedekten geri yükleme (uygulama DURMUŞ olmalı; menüdeki «Yedekten geri yükle» / ./servis geri-yukle bunu halleder).
+Kaynaklar: bu bilgisayardaki yedekler, USB bellek (servisyedek), Google Drive. Mevcut veritabanı silinmez: servis_ONCEKI_<tarih>.db olarak yanına saklanır.
 Şifre dosyasına dokunmaz."""
 import glob, os, shutil, sqlite3, subprocess, sys, tempfile, time
 
@@ -38,6 +38,20 @@ def adaylar(kok=KOK):
     return sorted(liste, key=lambda x: x[0], reverse=True)
 
 
+def _wal_isle(db):
+    """Eski veritabanının -wal dosyasındaki işlenmemiş kayıtları ana dosyaya yazar (yoksa saklanan «ONCEKI» kopya eksik kalırdı).
+    Uygulama hâlâ yazıyorsa (kilit) işlem durdurulur: çalışan uygulamanın altından dosya değiştirilmez."""
+    if not os.path.exists(db): return
+    try:
+        c = sqlite3.connect(db, timeout=5)
+        try:
+            satir = c.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()
+            if satir and satir[0] != 0: raise sqlite3.OperationalError('database is locked')
+        finally: c.close()
+    except sqlite3.Error as e:
+        raise RuntimeError('Veritabanı şu an kullanımda (uygulama çalışıyor olabilir). Önce uygulamayı durdurun; hiçbir şey değiştirilmedi. (%s)' % e)
+
+
 def yukle(kaynak, kok=KOK):
     """kaynak: yerel yol. Geçerliyse veritabanının yerine koyar, eskiyi saklar, eskinin yolunu döner.
     Sıra: geçici kopya -> doğrulama -> eskiyi yan yana sakla -> os.replace ile devreye al; hata olursa eskisi geri konur."""
@@ -51,6 +65,11 @@ def yukle(kaynak, kok=KOK):
         try: os.remove(gecici)
         except OSError: pass
         raise RuntimeError('Yedek hazırlanamadı, mevcut kayıtlara dokunulmadı: %s' % e)
+    try: _wal_isle(db)
+    except RuntimeError:
+        try: os.remove(gecici)
+        except OSError: pass
+        raise
     eski = None
     try:
         if os.path.exists(db):

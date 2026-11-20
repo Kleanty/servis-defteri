@@ -1,0 +1,134 @@
+#!/bin/bash
+# Servis Defteri - tek komut. Argümansız çalıştırınca numaralı menü açılır.
+#   ./servis kur | kaldir | durum | baslat | durdur | yeniden | yedek | geri-yukle | sifre | api-test | yazici-test | rapor | log | konum | domain | bulut-yedek-kur | calistir | demo
+set -u
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" || exit 1
+DIZIN="$(pwd)"; PY="$DIZIN/venv/bin/python"; SERVIS=servis-defteri
+SUDO=""; [ "$(id -u)" = 0 ] || SUDO="${SERVIS_SUDO:-sudo}"; ETC="${SERVIS_ETC:-/etc}"
+
+servis_var() { [ -f "$ETC/systemd/system/servis-defteri.service" ]; }
+servis_komut() {   # baslat | durdur | yeniden: servis kurulu değilse açık söyler (eskiden "Unit not found" görünüyordu)
+  if ! servis_var; then echo "  Servis KURULU DEĞİL, bu yüzden '$1' çalışmaz. Kurmak için menüden 11 (ya da ./servis kur) ve 5. adımda E yaz."; echo "  Kurmadan ön planda denemek için: ./servis calistir"; return 1; fi
+  case "$1" in baslat) $SUDO systemctl start "$SERVIS";; durdur) $SUDO systemctl stop "$SERVIS";; yeniden) $SUDO systemctl restart "$SERVIS";; esac && echo "  Tamam: $1"
+}
+env_deger() { grep -E "^$1=" .env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '\r"'; }
+ozet() {   # menünün üstündeki durum özeti (Windows menüsündeki gibi: nerede, çalışıyor mu, adres, domain, yedek)
+  local d="kurulu değil (menü 11: Kur)" u="cevap vermiyor" son nm hl sd
+  if servis_var; then d="$(systemctl is-active "$SERVIS" 2>/dev/null)"; [ "$d" = active ] && d="çalışıyor" || d="DURMUŞ ($d)"; fi
+  [ -x "$PY" ] && "$PY" -I -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('$(adres)/saglik', timeout=2).status == 200 else 1)" 2>/dev/null && u="cevap veriyor"
+  son=$(ls -1t data/yedekler/servis_2*.db 2>/dev/null | head -1); nm=$(env_deger PUBLIC_BASE_URL)
+  echo "  Klasör : $DIZIN"
+  echo "  Servis : $d   |   uygulama: $u"
+  echo "  Panel  : $(adres)   |   internet adresi: ${nm:-ayarlanmamış (menü 13)}"
+  hl="harita yok (menü 14)"; [ -n "$(env_deger HARITA_LINK)" ] && hl="harita ayarlı"
+  echo "  İşletme: $(env_deger ISLETME_ADI)  |  $hl"
+  sd="yok"; [ -n "$son" ] && sd="$(date -r "$son" '+%d.%m.%Y %H:%M')"
+  echo "  Veri   : $([ -f data/servis.db ] && echo 'veritabanı var' || echo 'veritabanı YOK, uygulama henüz hiç çalışmamış')  |  son yedek: $sd"
+}
+dur() { [ -t 0 ] && read -r -p "  [Devam için Enter]" _ || true; }
+
+gerek_venv() { [ -x "$PY" ] || { echo "Kurulum yapılmamış görünüyor. Önce:  ./servis kur"; exit 1; }; }
+adres() { local a p; a=$(grep -E '^DINLE_ADRES=' .env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d ' \r"'); p=$(grep -E '^DINLE_PORT=' .env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d ' \r"'); case "$a" in ""|0.0.0.0|::) a=127.0.0.1;; esac; echo "http://$a:${p:-5000}"; }
+
+durum() {
+  gerek_venv
+  echo "== Servis"; servis_var || echo "   KURULU DEĞİL (./servis kur, 5. adımda E)"; systemctl is-active "$SERVIS" 2>/dev/null | sed 's/^/   durum: /'; systemctl is-enabled "$SERVIS" 2>/dev/null | sed 's/^/   açılışta başlar: /'
+  if "$PY" -I -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('$(adres)/saglik', timeout=3).status == 200 else 1)" 2>/dev/null; then echo "   uygulama cevap veriyor: $(adres)"; else echo "   UYARI: uygulama cevap vermiyor ($(adres)/saglik)"; fi
+  echo "== Yedek"; systemctl list-timers servis-defteri-yedek.timer --no-pager 2>/dev/null | sed -n 1,2p | sed 's/^/   /'
+  local son; son=$(ls -1t data/yedekler/servis_2*.db 2>/dev/null | head -1); echo "   en yeni yerel yedek: ${son:-YOK}"; [ -n "$son" ] && echo "   tarih: $(date -r "$son" '+%d.%m.%Y %H:%M')"
+  if "$PY" scripts/usb_yedek.py --bekleyen 2>/dev/null; then echo "   USB 'servisyedek' takılı ama bağlı değil (takıp çıkarınca ya da ./servis yedek ile kopyalanır)";
+  elif "$PY" -I -c "import sys; sys.path.insert(0,'scripts'); import yedek; sys.exit(0 if yedek.usb_bul() else 1)" 2>/dev/null; then echo "   USB 'servisyedek' bağlı: yedek oraya da gider"; else echo "   USB 'servisyedek': takılı değil"; fi
+  [ -f data/ENTEGRASYON-ANAHTARI.txt ] && echo "   API anahtarı dosyası: data/ENTEGRASYON-ANAHTARI.txt"
+}
+
+yedek() {
+  gerek_venv
+  "$PY" scripts/yedek.py
+  if "$PY" scripts/usb_yedek.py --bekleyen 2>/dev/null; then echo "USB 'servisyedek' bağlanıp kopyalanıyor (sudo şifresi sorulabilir)..."; $SUDO "$PY" scripts/usb_yedek.py --kullanici "$(id -un)" --hazir; fi
+}
+
+geri_yukle() {
+  gerek_venv
+  echo "Geri yükleme sırasında servis (varsa) KISA SÜRE durdurulur (sudo şifresi sorulabilir). Mevcut veriler silinmez, yan yana saklanır."
+  local mp="" sv=0; servis_var && sv=1
+  if [ "$sv" = 1 ]; then $SUDO systemctl stop "$SERVIS" || { echo "Servis durdurulamadı, iptal."; return 1; }; else echo "(Servis kurulu değil; yalnızca dosyalar geri yüklenir.)"; fi
+  if "$PY" scripts/usb_yedek.py --bekleyen 2>/dev/null; then mp=$($SUDO "$PY" scripts/usb_yedek.py --baglan --kullanici "$(id -un)" 2>/dev/null | tail -1); fi
+  "$PY" scripts/geri_yukle.py; local rc=$?
+  [ -n "$mp" ] && $SUDO "$PY" scripts/usb_yedek.py --ayir
+  if [ "$sv" = 1 ]; then $SUDO systemctl start "$SERVIS" && echo "Servis tekrar başlatıldı."; fi
+  return $rc
+}
+
+bulut_kur() {
+  command -v rclone >/dev/null || { echo "rclone yok. Kur:  sudo apt install -y rclone   (sonra bu komutu tekrar çalıştır)"; return 1; }
+  mkdir -p data/rclone; chmod 700 data/rclone
+  cat <<'YZ'
+Google Drive yedeği (isteğe bağlı). Açılan rclone sihirbazında:
+   n (yeni) -> ad olarak  servisdrive  yaz -> tür: drive -> kalanını Enter ile geç -> tarayıcıda Google hesabına izin ver
+   (bu bilgisayarda tarayıcı yoksa: başka bilgisayarda  rclone authorize "drive"  çalıştırıp çıkan kodu yapıştır)
+YZ
+  rclone config --config data/rclone/rclone.conf && chmod 600 data/rclone/rclone.conf
+  if rclone lsd servisdrive: --config data/rclone/rclone.conf >/dev/null 2>&1; then echo "Drive bağlantısı çalışıyor. Yedekler Drive > ServisDefteriYedek içine gider."; else echo "UYARI: 'servisdrive' bağlantısı doğrulanamadı; adı servisdrive yazdığından emin ol."; fi
+}
+
+menu() {
+  local s bos=0
+  while true; do
+    echo; echo "  ===== SERVİS DEFTERİ ====="; ozet
+    cat <<'MN'
+
+   1) Başlat             2) Durdur            3) Yeniden başlat
+   4) Yedek al           5) Yedekten geri yükle
+   6) Şifre değiştir     7) API testi (anahtar + isteğe bağlı internet testi)
+   8) Yazıcı testi       9) Hata raporu (kayıtlar + durum)
+  10) Google Drive yedeği kur (isteğe bağlı)
+  11) Kur / güncelle     12) Kaldır
+  13) Alan adı (domain) bağla      14) Konum: Google Haritalar linki
+   0) Çıkış
+MN
+    read -r -p "  Seçim: " s || exit 0
+    case "$s" in
+      "") bos=$((bos+1)); [ "$bos" -ge 3 ] && exit 0; continue;;
+      0) exit 0;;
+      1) servis_komut baslat;; 2) servis_komut durdur;; 3) servis_komut yeniden;;
+      4) yedek;; 5) geri_yukle;; 6) sifre;; 7) api_test;; 8) yazici_test;; 9) rapor;; 10) bulut_kur;;
+      11) bash install/kurulum.sh;; 12) bash install/kaldir.sh; dizin_yoksa_cik;; 13) domain;; 14) konum;;
+      *) echo "  Geçersiz seçim: $s"; continue;;
+    esac
+    bos=0; dur
+  done
+}
+dizin_yoksa_cik() { [ -f "$DIZIN/servis" ] || { echo "  Program klasörü silindi, menü kapanıyor."; exit 0; }; }
+sifre() { gerek_venv; "$PY" scripts/sifre_degistir.py && { servis_var && $SUDO systemctl restart "$SERVIS" && echo "Servis yeniden başlatıldı, yeni şifre geçerli." || echo "Şifre değişti (servis kurulu değil; çalışıyorsa yeniden başlat)."; }; }
+api_test() { gerek_venv; "$PY" scripts/entegrasyon_deneme.py "$@"; }
+calistir() { gerek_venv; echo "Ön planda çalışıyor (durdurmak için Ctrl+C). Servis olarak kurulu değilse bilgisayar kapanınca durur."; exec "$PY" scripts/calistir.py; }
+yazici_test() {
+  gerek_venv; echo "== Takılı USB yazıcılar"; python3 scripts/yazicilari_listele.py
+  echo "== Deneme etiketi"; "$PY" scripts/etiket_deneme.py
+}
+rapor() {
+  gerek_venv; local o=data/rapor.txt; mkdir -p data
+  { echo "Servis Defteri durum raporu - $(date '+%d.%m.%Y %H:%M')"; echo "Klasör: $DIZIN"; echo; durum; echo; echo "== .env anahtarları (değerler gizli)"; grep -E '^[A-Z][A-Z0-9_]+=' .env 2>/dev/null | cut -d= -f1 | sort | tr '\n' ' '; echo; echo
+    echo "== Servis kayıtları (son 80 satır)"; if servis_var; then $SUDO journalctl -u "$SERVIS" -n 80 --no-pager 2>&1; else echo "servis kurulu değil"; fi
+    echo; echo "== Uygulama hataları (data/hatalar.log, son 60 satır; hata kodu ekranda da görünür)"; tail -n 60 data/hatalar.log 2>/dev/null || echo "kayıt yok"
+    echo; echo "== Yedek kayıtları (data/yedek.log, son 20 satır)"; tail -n 20 data/yedek.log 2>/dev/null || echo "kayıt yok"
+    echo; echo "== Yazıcılar"; python3 scripts/yazicilari_listele.py 2>&1; } | tee "$o"
+  echo; echo "Rapor ayrıca kaydedildi: $DIZIN/$o  (şifre ve anahtar içermez)"
+}
+yeniden_baslat_sor() { [ "$1" -eq 0 ] && { if servis_var; then $SUDO systemctl restart "$SERVIS" && echo "Servis yeniden başlatıldı."; else echo "Ayar kaydedildi; servis kurulu olmadığı için yeniden başlatılmadı."; fi; }; return 0; }
+konum() { gerek_venv; "$PY" scripts/konum_coz.py "$@"; yeniden_baslat_sor $?; }
+domain() { gerek_venv; "$PY" scripts/domain_bagla.py "$@"; yeniden_baslat_sor $?; }
+
+k="${1:-menu}"; [ $# -gt 0 ] && shift
+case "$k" in
+  kur) exec bash install/kurulum.sh "$@";;
+  kaldir) exec bash install/kaldir.sh "$@";;
+  durum) durum;; baslat) servis_komut baslat;; durdur) servis_komut durdur;; yeniden) servis_komut yeniden;;
+  yedek) yedek;; geri-yukle) geri_yukle;; sifre) sifre;; api-test) api_test "$@";; bulut-yedek-kur) bulut_kur;;
+  log) if [ "${1:-}" = "-f" ]; then $SUDO journalctl -u $SERVIS -f; else $SUDO journalctl -u $SERVIS -n 100 --no-pager; fi;;
+  yazici-test|yazicilar) yazici_test;; rapor) rapor;; calistir) calistir;;
+  konum) konum "$@";; domain) domain "$@";;
+  demo) gerek_venv; "$PY" scripts/demo_veri.py;;
+  menu) menu;;
+  *) sed -n 2,3p "$0";;
+esac

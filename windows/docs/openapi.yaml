@@ -33,7 +33,7 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/IsEmri" }
-            example: { kayit_no: "K-10425", plaka: "35 ABC 123", km: 120010, yapilan_islem: "Yağ + filtre", notlar: "Fatura no: F-55" }
+            example: { kayit_no: "K-10425", plaka: "35 ABC 123", km: 120010, yapilan_islem: "Yağ + filtre", not: "Fatura no: F-55" }
           application/x-www-form-urlencoded:
             schema: { $ref: "#/components/schemas/IsEmri" }
       responses:

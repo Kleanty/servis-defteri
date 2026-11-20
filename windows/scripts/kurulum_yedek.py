@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kurulum sirasinda YEDEK VARSA kullanmak icin (SERVIS-DEFTERI-KUR.bat cagirir; uygulama henuz calismiyor).
+"""Kurulum sirasinda YEDEK VARSA kullanmak icin (kurulum betigi cagirir; uygulama henuz calismiyor).
   bul    -> en yeni gecerli yedegi bulur, "ETIKET|ZAMAN|MUSTERI|ISEMRI" yazar (yoksa cikis kodu 3)
   yukle  -> o yedegi data\\servis.db olarak yerlestirir (mevcut veritabani varsa dokunmaz: cikis kodu 4)
 Sifre dosyasina dokunmaz. Yalnizca data\\servis.db YOKSA (sifirdan/format sonrasi kurulum) calisir."""

@@ -1,0 +1,63 @@
+{% extends 'base.html' %}{% from '_hasar_makro.html' import hasar_buton %}{% block content %}
+<style>
+.chip{border-radius:2rem;min-height:44px}
+</style>
+
+<h4 class="mb-3">📋 İş Emirleri</h4>
+<a class="btn btn-amber w-100 py-2 fw-bold mb-3" href="{{url_for('yeni_is_emri')}}">➕ Yeni İş Emri</a>
+
+<span id="liste"></span>
+<ul class="nav nav-pills nav-fill mb-3 gap-1">
+  <li class="nav-item"><a class="nav-link py-3 fw-semibold {% if sekme=='acik' and not q %}active{% endif %}" href="{{url_for('is_emirleri',g='acik')}}#liste">Açık <span class="badge text-bg-light text-dark">{{acik_sayi}}</span></a></li>
+  <li class="nav-item"><a class="nav-link py-3 fw-semibold {% if sekme=='tamam' and not q %}active{% endif %}" href="{{url_for('is_emirleri',g='tamam')}}#liste">Teslim edilen</a></li>
+  <li class="nav-item"><a class="nav-link py-3 fw-semibold {% if sekme=='hepsi' and not q %}active{% endif %}" href="{{url_for('is_emirleri',g='hepsi')}}#liste">Hepsi</a></li>
+</ul>
+{% if sekme=='tamam' and not q %}<div class="d-flex flex-wrap gap-2 mb-3">
+  <a class="btn chip {{ 'btn-dark' if bugun_teslim else 'btn-outline-secondary' }}" href="{{url_for('is_emirleri',g='tamam',t='bugun')}}#liste">Bugün teslim</a>
+  <a class="btn chip {{ 'btn-outline-secondary' if bugun_teslim else 'btn-dark' }}" href="{{url_for('is_emirleri',g='tamam')}}#liste">Son 100</a>
+</div>{% endif %}
+<form class="input-group mb-3" action="{{url_for('is_emirleri')}}#liste"><input type="hidden" name="g" value="{{sekme}}"><input class="form-control form-control-lg" name="q" value="{{q}}" placeholder="🔍 Plaka / müşteri / işlem" aria-label="Plaka / müşteri / işlem ara"><button class="btn btn-primary px-4">Ara</button>{% if q %}<a class="btn btn-outline-secondary" href="{{url_for('is_emirleri',g=sekme)}}#liste">Temizle</a>{% endif %}</form>
+{% if q %}<div class="small-muted mb-2">“{{q}}” için {{kayitlar|length}} sonuç (tüm iş emirlerinde arandı)</div>{% endif %}
+
+<div class="row row-cols-1 row-cols-lg-2 g-2 mb-3">
+{% for i in kayitlar %}
+<div class="col"><div class="card h-100 shadow-sm kart-durum serit-{{durum_renk[i.durum]|replace('primary','devam')}}"><div class="card-body p-3 d-flex flex-column">
+  <div class="d-flex justify-content-between align-items-start gap-2">
+    <a class="text-decoration-none text-reset" href="{{url_for('arac_detay',arac_id=i.arac_id)}}" aria-label="{{i.plaka|plaka_goster}} araç sayfası"><div class="fs-3 fw-bold lh-1 text-nowrap">{{i.plaka|plaka_goster}} <span class="small-muted fs-6">›</span></div><div class="fw-semibold mt-1">{{i.ad_soyad}}</div></a>
+    <span class="badge text-bg-{{durum_renk[i.durum]|replace('primary','devam')}} fs-6">{{i.durum}}</span>
+  </div>
+  <div class="mt-2">{{i.yapilan_islem or i.gelis_nedeni or 'İşlem belirtilmemiş'}}</div>
+  <div class="small-muted mt-1">
+    Geliş {{i.gelis_at|zaman}}{% if i.durum=='Tamamlandı' and i.gidis_at %} · Teslim {{i.gidis_at|zaman}}{% endif %}{% if i.giris_km %} · {{'{:,}'.format(i.giris_km).replace(',','.')}} km{% endif %}
+    {% if i.durum!='Tamamlandı' %}{% set gn=i.gelis_at|gun_once %}{% if gn>=1 %}<span class="d-block {{ 'text-danger fw-semibold' if (gn>=bekleyen_gun and i.durum=='Devam Ediyor') else '' }}">⏳ {{gn}} gündür serviste</span>{% endif %}{% endif %}
+  </div>
+
+  <div class="mt-auto pt-3">
+  {% if i.durum!='Tamamlandı' %}
+    <div class="d-grid gap-2" style="grid-template-columns:{{ '1fr 1fr' if i.durum=='Beklemede' else '1fr' }}">
+      {% if i.durum=='Beklemede' %}
+      <form method="post" action="{{url_for('is_emri_durum_guncelle',is_emri_id=i.id)}}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="g" value="{{sekme}}"><input type="hidden" name="d" value="{{alt}}"><input type="hidden" name="durum" value="Devam Ediyor"><button class="btn btn-primary btn-lg w-100 py-3 fw-bold">▶ İşe Başla</button></form>
+      {% endif %}
+      <form method="post" action="{{url_for('is_emri_durum_guncelle',is_emri_id=i.id)}}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="g" value="{{sekme}}"><input type="hidden" name="d" value="{{alt}}"><input type="hidden" name="durum" value="Tamamlandı"><button class="btn btn-success btn-lg w-100 py-3 fw-bold" data-confirm="Araç teslim edildi mi?" data-olumlu="1">✔ Teslim Et</button></form>
+    </div>
+  {% endif %}
+  {% set w=i|wa_hazir %}{% if w and (i.durum=='Devam Ediyor' or (i.gidis_at and (i.gidis_at|gun_once)==0)) %}<a class="btn btn-outline-success btn-lg w-100 mt-2" target="_blank" rel="noopener" href="{{w}}">💬 WhatsApp: Araç hazır</a>{% endif %}
+  <div class="d-flex gap-2 mt-2 align-items-stretch">
+    {{ hasar_buton(i.hasar, True) }}
+    {% if i.durum=='Tamamlandı' %}<form method="post" action="{{url_for('is_emri_durum_guncelle',is_emri_id=i.id)}}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="g" value="{{sekme}}"><input type="hidden" name="d" value="{{alt}}"><input type="hidden" name="durum" value="Devam Ediyor"><button class="btn btn-outline-secondary btn-satir" data-confirm="Teslim geri alınsın ve iş yeniden açılsın mı?">↩ Geri aç</button></form>{% endif %}
+    {% if i.telefon|tel_ara %}<a class="btn btn-outline-primary btn-satir" href="{{i.telefon|tel_ara}}" aria-label="Müşteriyi ara">📞 Ara</a>{% endif %}
+    <a class="btn btn-outline-primary btn-satir flex-fill" href="{{url_for('is_emri_duzenle',is_emri_id=i.id,geri=(url_for('is_emirleri',g=sekme,d=(alt or None)) if not q and not bugun_teslim else None))}}">Düzenle</a>
+  </div>
+  </div>
+</div></div></div>
+{% else %}
+<div class="col-12"><div class="text-center text-muted py-5 fs-5">{% if q %}Sonuç yok.{% elif sekme=='acik' %}Açık iş emri yok 🎉{% else %}Kayıt yok.{% endif %}</div></div>
+{% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+// Eski bağlantılar (#yeni) yeni sayfaya yönlenir
+if(location.hash==='#yeni') location.replace("{{url_for('yeni_is_emri')}}");
+</script>
+{% endblock %}

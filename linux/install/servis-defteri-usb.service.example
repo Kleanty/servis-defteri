@@ -1,0 +1,8 @@
+# USB yedek belleği takılınca (udev) ya da elle çalışır. install/kurulum.sh bunu KULLANICI ve DIZIN ile üretir.
+[Unit]
+Description=Servis Defteri - USB yedek belleğine yedek al
+
+[Service]
+Type=oneshot
+ExecStart=DIZIN/venv/bin/python DIZIN/scripts/usb_yedek.py --kullanici KULLANICI
+TimeoutStartSec=30min

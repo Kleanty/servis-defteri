@@ -6,7 +6,7 @@ Demo girişi için şifre ayrıca ayarlanmaz; ilk kurulum şifresi data/ILK_SIFR
 """
 import os, re, sys
 from datetime import datetime, timedelta
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'app'))
 os.environ.setdefault('FORCE_HTTPS_COOKIE', '0')
 import app as A; A.app.config['CIHAZ_KAPISI'] = False      # demo betiği test istemcisiyle çalışır, cihaz adı sormaz
 

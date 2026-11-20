@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}QR Çıkar{% endblock %}
+{% block content %}
+<style>
+.qc-w{max-width:560px;margin:0 auto;padding-bottom:90px}
+.qc-card{background:#fff;border-radius:18px;padding:14px;box-shadow:0 4px 16px rgba(15,23,42,.07);margin-bottom:10px}
+.qc-chip{display:inline-flex;gap:7px;align-items:center;padding:6px 12px;border-radius:99px;font-size:.85rem;font-weight:600;white-space:nowrap}
+.qc-chip.qc-ok{background:#dcfce7;color:#166534}.qc-chip.qc-hata{background:#fee2e2;color:#991b1b}.qc-chip.qc-bek{background:#e2e8f0;color:#475569}
+.qc-satir{display:flex;align-items:center;gap:8px}
+.qc-ad{flex:1 1 auto;min-width:0}
+.qc-ad b{display:block;font-size:1.05rem;line-height:1.2}
+.qc-ad span{display:block;font-size:.8rem;color:#64748b;word-break:break-all;line-height:1.25}
+.qc-btn{border:2px solid #cbd5e1;background:#fff;border-radius:12px;font-weight:700;min-height:44px;padding:0 12px;white-space:nowrap}
+.qc-btn.qc-acik{background:#1e293b;border-color:#1e293b;color:#fff}
+.qc-sil{border-color:#fca5a5;color:#b91c1c}
+.qc-pano{display:none;border-top:1px solid #e2e8f0;margin-top:12px;padding-top:12px}
+.qc-pano.qc-goster{display:block}
+.qc-onz{display:block;margin:0 auto 12px;max-width:100%;image-rendering:pixelated;border:1px solid #cbd5e1;background:#fff;min-height:40px}
+.qc-bas{border:0;border-radius:16px;background:#fbbf24;color:#1e1b0b;font-weight:800;font-size:1.1rem;padding:18px 8px;width:100%;line-height:1.25}
+.qc-bas:disabled{opacity:.6}
+.qc-adet{display:flex;justify-content:center;align-items:center;gap:16px;margin-top:12px}
+.qc-adet button{width:48px;height:44px;border:2px solid #cbd5e1;border-radius:12px;background:#fff;font-size:1.4rem;font-weight:700}
+.qc-adet b{font-size:1.5rem;min-width:28px;text-align:center}
+.qc-sonuc{display:none;margin-top:12px;border-radius:14px;padding:12px 14px;font-weight:600}
+.qc-sonuc.qc-ok{display:block;background:#dcfce7;color:#166534}.qc-sonuc.qc-hata{display:block;background:#fee2e2;color:#991b1b}
+</style>
+<div class="qc-w pt-3">
+<div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+  <h4 class="mb-0">🔳 QR Çıkar</h4>
+  <span id="durum" class="qc-chip qc-bek">● Kontrol ediliyor…</span>
+</div>
+
+{% for l in linkler %}
+<div class="qc-card" data-id="{{l.id}}">
+  <div class="qc-satir">
+    <div class="qc-ad"><b>{{l.ad}}</b><span>{{l.url}}</span></div>
+    <button type="button" class="qc-btn qc-onizle" aria-expanded="false">Önizle</button>
+    <form method="post" action="{{url_for('qr_cikar_sil',link_id=l.id)}}" data-confirm="“{{l.ad}}” listeden silinsin mi?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="qc-btn qc-sil" aria-label="{{l.ad}} sil">Sil</button></form>
+  </div>
+  <div class="qc-pano">
+    <img class="qc-onz" data-src="{{url_for('qr_cikar_onizleme',link_id=l.id)}}" alt="{{l.ad}} etiket önizleme">
+    <button type="button" class="qc-bas">🖨️ Yazıcıdan Çıkart (USB)</button>
+    <div class="qc-adet"><span class="text-muted">Adet</span><button type="button" class="qc-eksi" aria-label="Azalt">−</button><b class="qc-sayi">1</b><button type="button" class="qc-arti" aria-label="Artır">+</button></div>
+    <div class="qc-sonuc" role="status"></div>
+  </div>
+</div>
+{% else %}
+<div class="qc-card text-center text-muted py-4">Henüz link yok. Aşağıdan ekleyebilirsin.</div>
+{% endfor %}
+{% if not public_tanimli %}<div class="small text-muted mb-3">Web sitesi adresi (PUBLIC_BASE_URL) tanımlı değil; istersen sitenin adresini aşağıdan kendin ekleyebilirsin.</div>{% endif %}
+
+<div class="qc-card">
+  <h6 class="mb-2">Link ekle</h6>
+  <form method="post" action="{{url_for('qr_cikar_ekle')}}" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input class="form-control form-control-lg mb-2" name="ad" maxlength="14" placeholder="Ad (örn. Konum)" aria-label="Etiketteki ad" required>
+    <input class="form-control form-control-lg mb-2" name="url" inputmode="url" maxlength="200" placeholder="https://..." aria-label="Adres" required>
+    <button class="btn btn-primary btn-lg w-100 fw-bold">➕ Ekle</button>
+  </form>
+  <div class="small text-muted mt-2">Etikette ad büyük harfle yazılır. Adres http:// veya https:// ile başlamalı; Türkçe harf ve boşluk olmamalı.</div>
+</div>
+<a class="btn btn-outline-secondary w-100" href="{{url_for('dashboard')}}">← Panele dön</a>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  var T={{csrf_token()|tojson}};
+  var $=function(s,k){return (k||document).querySelector(s)};
+  function post(url,data){
+    var b=new URLSearchParams(data||{}); b.append('csrf_token',T);
+    return fetch(url,{method:'POST',headers:{'X-Requested-With':'fetch','X-CSRF-Token':T,'Accept':'application/json'},body:b,credentials:'same-origin'})
+      .then(function(r){return r.json().catch(function(){return {ok:false,mesaj:'Oturum süresi dolmuş olabilir; sayfayı yenileyin.'}})});
+  }
+  function durum(){
+    fetch('{{url_for("yazici_durum")}}',{credentials:'same-origin',headers:{'Accept':'application/json'}}).then(function(r){return r.json()}).then(function(d){
+      var c=$('#durum'),ok=(d.durum==='hazir');
+      c.className='qc-chip '+(ok?'qc-ok':'qc-hata'); c.textContent='● '+(ok?'Hazır':d.durum==='yok'?'Yazıcı bağlı değil':'Yazıcı izni yok'); c.title=d.mesaj||'';
+    }).catch(function(){var c=$('#durum');c.className='qc-chip qc-bek';c.textContent='● Durum alınamadı'});
+  }
+  durum(); setInterval(durum,15000);
+  document.querySelectorAll('.qc-card[data-id]').forEach(function(k){
+    var id=k.getAttribute('data-id'),adet=1,yaziyor=false,pano=$('.qc-pano',k),ob=$('.qc-onizle',k),img=$('.qc-onz',k),sonuc=$('.qc-sonuc',k),bas=$('.qc-bas',k),sayi=$('.qc-sayi',k);
+    ob.onclick=function(){
+      var ac=!pano.classList.contains('qc-goster');
+      pano.classList.toggle('qc-goster',ac); ob.classList.toggle('qc-acik',ac); ob.setAttribute('aria-expanded',ac?'true':'false'); ob.textContent=ac?'Kapat':'Önizle';
+      if(ac&&!img.getAttribute('src'))img.setAttribute('src',img.getAttribute('data-src'));
+    };
+    $('.qc-eksi',k).onclick=function(){adet=Math.max(1,adet-1);sayi.textContent=adet};
+    $('.qc-arti',k).onclick=function(){adet=Math.min(20,adet+1);sayi.textContent=adet};
+    bas.onclick=function(){
+      if(yaziyor)return; yaziyor=true; bas.disabled=true; var eski=bas.innerHTML; bas.innerHTML='⏳ Gönderiliyor…';
+      post('/qr-cikar/'+id+'/yazdir',{adet:adet}).then(function(d){sonuc.className='qc-sonuc '+(d.ok?'qc-ok':'qc-hata');sonuc.textContent=(d.ok?'✅ ':'⛔ ')+d.mesaj})
+        .catch(function(){sonuc.className='qc-sonuc qc-hata';sonuc.textContent='⛔ Sunucuya ulaşılamadı. Bilgisayarın açık olduğunu ve bağlantıyı kontrol edin.'})
+        .then(function(){yaziyor=false;bas.disabled=false;bas.innerHTML=eski;durum()});
+    };
+  });
+})();
+</script>
+{% endblock %}

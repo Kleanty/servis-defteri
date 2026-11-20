@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Uygulamayı .env ayarlarıyla başlatır (Windows'ta windows\\2-BASLAT.bat ve otomatik başlatma bunu çalıştırır).
+"""Uygulamayı .env ayarlarıyla başlatır (Windows'ta SERVIS-DEFTERI.bat ve otomatik başlatma, Linux'ta `./servis calistir` — servis kurmadan ön planda denemek için — bunu çalıştırır).
 Çökerse 5 saniye sonra kendini yeniden başlatır; her açılışta bir yedek alır.
-.env:  PORT (varsayılan 5000)   DINLE_ADRES (varsayılan 127.0.0.1; yerel ağdan erişim için 0.0.0.0)"""
+.env:  DINLE_PORT (varsayılan 5000)   DINLE_ADRES (varsayılan 127.0.0.1; yerel ağdan erişim için 0.0.0.0)"""
 import os, sys, time, traceback
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -19,13 +19,19 @@ def cikti_ayarla():
 
 
 def main():
-    os.chdir(KOK); sys.path.insert(0, KOK)
+    os.chdir(KOK); sys.path.insert(0, os.path.join(KOK, 'app'))
     cikti_ayarla(); env_yukle()
     host = os.environ.get('DINLE_ADRES', '127.0.0.1').strip() or '127.0.0.1'
-    try: port = int(os.environ.get('PORT', '5000') or 5000)
-    except ValueError: port = 5000
     from waitress import serve
-    import app as A
+    import sqlite3
+    try:
+        import app as A
+    except sqlite3.DatabaseError as e:      # bozuk/okunamayan veritabanı: anlaşılmaz iz yerine çözümü söyle, tekrar deneme (78)
+        print('HATA: ' + 'Veritabanı dosyası (data/servis.db) bozuk görünüyor: %s. Servis BAŞLATILMADI; dosyaya dokunulmadı. Çözüm: yedekten geri yükle (Windows: SERVIS-DEFTERI.bat > 5, Linux: ./servis geri-yukle).' % e, flush=True); sys.exit(78)
+    from config import port_oku, env_sayi
+    port, port_hata = port_oku()
+    if port_hata:                           # geçersiz port: tekrar tekrar deneme, açıkça söyle ve çık (78 = yapılandırma hatası)
+        print('HATA: ' + port_hata, flush=True); sys.exit(78)
     try:
         import threading, yedek
         y = yedek.al(harici=False); print('Açılış yedeği:', y or 'veritabanı henüz yok', flush=True)
@@ -33,14 +39,26 @@ def main():
     except Exception as e:                  # noqa: BLE001 - yedek hatası açılışı engellemesin
         print('Açılış yedeği alınamadı:', e, flush=True)
     print('Servis Defteri %s:%s adresinde çalışıyor (durdurmak: Ctrl+C)' % (host, port), flush=True)
+    bekleme = env_sayi('SERVIS_BASLATMA_BEKLEME', 5, 0, 300)      # yeniden denemeler arası saniye (yalnızca testler değiştirir)
+    deneme = 0
     while True:
+        basla = time.time()
         try:
-            serve(A.app, host=host, port=port, threads=4)
+            serve(A.app, host=host, port=port, threads=4, clear_untrusted_proxy_headers=False)   # vekil başlıklarını (X-Forwarded-*) uygulamaya ilet; güvenilirliği uygulama denetler
             return
         except KeyboardInterrupt:
             return
-        except Exception:                   # noqa: BLE001 - port meşgul vb.: bekleyip yeniden dene
-            traceback.print_exc(); print('5 saniye sonra yeniden denenecek…', flush=True); time.sleep(5)
+        except Exception as e:              # noqa: BLE001 - port meşgul vb.: sınırlı sayıda bekleyip yeniden dene, sonra açık hatayla çık
+            traceback.print_exc()
+            try:
+                from _ortam import hata_kaydet; hata_kaydet('sunucu', 'Sunucu başlatılamadı/düştü: ' + traceback.format_exc())
+            except Exception: pass          # noqa: BLE001
+            if time.time() - basla > 60: deneme = 0          # uzun süre çalışıp sonra düştüyse sayaç sıfırlanır
+            deneme += 1
+            if getattr(e, 'errno', None) in (98, 10048, 10013): print('HATA: %s portu başka bir program tarafından kullanılıyor (Servis Defteri başka bir pencerede/serviste açık olabilir).' % port, flush=True)
+            if deneme >= 6:
+                print('HATA: sunucu 6 denemede de başlatılamadı, vazgeçildi. Nedeni yukarıdaki kayıtta. Düzeltip tekrar başlat.', flush=True); sys.exit(1)
+            print('%g saniye sonra yeniden denenecek (%d/6)…' % (bekleme, deneme), flush=True); time.sleep(bekleme)
 
 
 if __name__ == '__main__':

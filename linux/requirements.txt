@@ -3,3 +3,4 @@ waitress==3.0.2
 qrcode==7.4.2
 Pillow==12.3.0
 pyusb==1.2.1
+tzdata>=2024.1
