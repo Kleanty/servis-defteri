@@ -783,6 +783,23 @@ def qr_cikar_yazdir(link_id):
     log_olay(f'QR etiketi {"basıldı" if ok else "BASILAMADI"}: {r["ad"]} – {mesaj}')
     return _yazdir_cevap(ok,mesaj,ad=r['ad'])
 
+@app.route('/qr-cikar/numara/onizleme.png')
+@login_required
+def qr_cikar_numara_onizleme():
+    try: kom=EY.tspl_numara(request.args.get('n',''))
+    except ValueError as e: return Response(str(e),status=400,mimetype='text/plain')
+    return Response(EY.onizleme_png(kom),mimetype='image/png')
+@app.route('/qr-cikar/numara/yazdir',methods=['POST'])
+@login_required
+def qr_cikar_numara_yazdir():
+    # Numara KAYDEDİLMEZ (müşteriye hediye parça için tek seferlik etiket); günlüğe yalnız son 4 hane yazılır.
+    try: adet=max(1,min(20,int(request.form.get('adet','1') or 1)))
+    except ValueError: adet=1
+    n=request.form.get('numara','')
+    ok,mesaj=EY.numara_bas(n,adet=adet)
+    log_olay(f'Numara etiketi {"basıldı" if ok else "BASILAMADI"}: …{re.sub(chr(92)+"D","",n)[-4:]} – {mesaj}')
+    return _yazdir_cevap(ok,mesaj)
+
 # ===================== YARDIMCILAR (API) =====================
 def api_login_required(v):
     # Sayfa yönlendirmesi yerine JSON 401 döner (fetch ile çağrıldığı için).

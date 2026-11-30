@@ -23,6 +23,11 @@
 .qc-adet b{font-size:1.5rem;min-width:28px;text-align:center}
 .qc-sonuc{display:none;margin-top:12px;border-radius:14px;padding:12px 14px;font-weight:600}
 .qc-sonuc.qc-ok{display:block;background:#dcfce7;color:#166534}.qc-sonuc.qc-hata{display:block;background:#fee2e2;color:#991b1b}
+.qc-sek{display:flex;gap:6px;background:#e2e8f0;border-radius:14px;padding:4px;margin-bottom:12px}
+.qc-sek button{flex:1;border:0;background:transparent;border-radius:11px;min-height:42px;font-weight:700;color:#475569}
+.qc-sek button.qc-on{background:#fff;color:#0f172a;box-shadow:0 1px 4px rgba(15,23,42,.12)}
+.qc-onz[hidden]{display:none}
+.qc-no{width:100%;text-align:center;font-size:1.6rem;font-weight:800;letter-spacing:.04em}
 </style>
 <div class="qc-w pt-3">
 <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
@@ -30,6 +35,11 @@
   <span id="durum" class="qc-chip qc-bek">● Kontrol ediliyor…</span>
 </div>
 
+<div class="qc-sek" role="tablist">
+  <button type="button" id="sk-link" class="qc-on" role="tab" aria-selected="true">Linkler</button>
+  <button type="button" id="sk-no" role="tab" aria-selected="false">Numara</button>
+</div>
+<div id="sek-link">
 {% for l in linkler %}
 <div class="qc-card" data-id="{{l.id}}">
   <div class="qc-satir">
@@ -59,6 +69,20 @@
   </form>
   <div class="small text-muted mt-2">Etikette ad büyük harfle yazılır. Adres http:// veya https:// ile başlamalı; Türkçe harf ve boşluk olmamalı.</div>
 </div>
+</div>
+
+<div id="sek-no" hidden>
+  <div class="qc-card" id="no-kart">
+    <h6 class="mb-1">Numara etiketi</h6>
+    <div class="small text-muted mb-2">Numarayı yaz, etiket çıksın. Numara kaydedilmez.</div>
+    <input class="form-control form-control-lg qc-no mb-2" id="no-giris" type="tel" inputmode="tel" maxlength="24" placeholder="0532 111 22 33" autocomplete="off" aria-label="Telefon numarası">
+    <div id="no-hata" class="small text-danger mb-2" hidden></div>
+    <img class="qc-onz" id="no-onz" alt="Numara etiketi önizleme" hidden>
+    <button type="button" class="qc-bas" id="no-bas" disabled>🖨️ Yazıcıdan Çıkart (USB)</button>
+    <div class="qc-adet"><span class="text-muted">Adet</span><button type="button" id="no-eksi" aria-label="Azalt">−</button><b id="no-sayi">1</b><button type="button" id="no-arti" aria-label="Artır">+</button></div>
+    <div class="qc-sonuc" id="no-sonuc" role="status"></div>
+  </div>
+</div>
 <a class="btn btn-outline-secondary w-100" href="{{url_for('dashboard')}}">← Panele dön</a>
 </div>
 {% endblock %}
@@ -79,6 +103,37 @@
     }).catch(function(){var c=$('#durum');c.className='qc-chip qc-bek';c.textContent='● Durum alınamadı'});
   }
   durum(); setInterval(durum,15000);
+  // --- sekmeler (Linkler / Numara)
+  var sl=$('#sk-link'),sn=$('#sk-no'),pl=$('#sek-link'),pn=$('#sek-no');
+  function sekme(no){
+    pl.hidden=no; pn.hidden=!no; sl.classList.toggle('qc-on',!no); sn.classList.toggle('qc-on',no);
+    sl.setAttribute('aria-selected',no?'false':'true'); sn.setAttribute('aria-selected',no?'true':'false');
+    if(no)$('#no-giris').focus();
+  }
+  sl.onclick=function(){sekme(false)}; sn.onclick=function(){sekme(true)};
+  if(location.hash==='#numara')sekme(true);
+  // --- numara etiketi (kayıt yok)
+  var ng=$('#no-giris'),nz=$('#no-onz'),nh=$('#no-hata'),nb=$('#no-bas'),ns=$('#no-sonuc'),nsay=$('#no-sayi'),nadet=1,nzam=null,nyaz=false;
+  function nGecerli(){var v=ng.value.trim();return /^[0-9+() \-]+$/.test(v)&&v.replace(/\D/g,'').length>=7&&v.replace(/\D/g,'').length<=15}
+  function nGuncelle(){
+    ns.className='qc-sonuc'; clearTimeout(nzam);
+    var v=ng.value.trim(),bos=!v,gec=nGecerli();
+    nb.disabled=!gec; nh.hidden=bos||/^[0-9+() \-]+$/.test(v);
+    nh.textContent='Numara yalnızca rakam, boşluk, +, ( ) ve - içerebilir.';
+    if(!gec){nz.hidden=true;return}
+    nzam=setTimeout(function(){nz.src='{{url_for("qr_cikar_numara_onizleme")}}?n='+encodeURIComponent(v);nz.hidden=false},350);
+  }
+  ng.oninput=nGuncelle;
+  $('#no-eksi').onclick=function(){nadet=Math.max(1,nadet-1);nsay.textContent=nadet};
+  $('#no-arti').onclick=function(){nadet=Math.min(20,nadet+1);nsay.textContent=nadet};
+  nb.onclick=function(){
+    if(nyaz||!nGecerli())return; nyaz=true; nb.disabled=true; var eski=nb.innerHTML; nb.innerHTML='⏳ Gönderiliyor…';
+    post('/qr-cikar/numara/yazdir',{numara:ng.value.trim(),adet:nadet}).then(function(d){
+      ns.className='qc-sonuc '+(d.ok?'qc-ok':'qc-hata'); ns.textContent=(d.ok?'✅ ':'⛔ ')+d.mesaj;
+      if(d.ok){ng.value='';nz.hidden=true;nadet=1;nsay.textContent=1;ng.focus()}
+    }).catch(function(){ns.className='qc-sonuc qc-hata';ns.textContent='⛔ Sunucuya ulaşılamadı. Bilgisayarın açık olduğunu ve bağlantıyı kontrol edin.'})
+      .then(function(){nyaz=false;nb.innerHTML=eski;nb.disabled=!nGecerli();durum()});
+  };
   document.querySelectorAll('.qc-card[data-id]').forEach(function(k){
     var id=k.getAttribute('data-id'),adet=1,yaziyor=false,pano=$('.qc-pano',k),ob=$('.qc-onizle',k),img=$('.qc-onz',k),sonuc=$('.qc-sonuc',k),bas=$('.qc-bas',k),sayi=$('.qc-sayi',k);
     ob.onclick=function(){

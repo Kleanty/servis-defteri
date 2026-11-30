@@ -411,6 +411,63 @@ def etiket_bas(plaka, url, adet=1):
     return (ok, mesaj) if mesaj else (False, 'Etiket hazırlanamadı (iç hata). Kayıtlar data/uygulama.log dosyasında.')
 
 
+# ----------------------------------------------------------------- yalnız telefon numarası etiketi (QR yok; araç torpidosuna konan hediye parça için)
+def numara_duzenle(ham):
+    """Numarayı etikette okunur satırlara böler. (satırlar, çarpan) döner; geçersizse ValueError.
+    Türkiye cep/sabit numarası (0532 111 22 33 / +90 532... / 532...) 3 satır, 2 kat büyük yazılır; diğerleri olduğu gibi, 1 kat."""
+    ham = ' '.join(str(ham or '').split())
+    if not re.fullmatch(r'[0-9+() \-]{1,24}', ham): raise ValueError('Numara yalnızca rakam, boşluk, +, ( ) ve - içerebilir.')
+    r = re.sub(r'\D', '', ham)
+    if not 7 <= len(r) <= 15: raise ValueError('Numara 7 ile 15 rakam arasında olmalı.')
+    if len(r) == 12 and r.startswith('90'): r = '0' + r[2:]
+    elif len(r) == 10 and r[0] == '5': r = '0' + r
+    if len(r) == 11 and r[0] == '0': return [r[:4], r[4:7], r[7:9] + ' ' + r[9:]], 2
+    satirlar, su = [], ''
+    for k in re.sub(r'[^0-9+() \-]', '', ham).split(' '):
+        if su and len(su) + 1 + len(k) > 13: satirlar.append(su); su = k
+        else: su = (su + ' ' + k).strip()
+    return [x[:13] for x in satirlar + [su] if x][:4], 1
+
+
+def tspl_numara(numara):
+    """Yalnız büyük, kalın numara yazan etiketin TSPL komutları (58 x 40 mm, ortalı)."""
+    W, H = ETIKET_W_MM * NOKTA_MM, ETIKET_H_MM * NOKTA_MM
+    xo, yo = _env_int('ETIKET_X_OFFSET', 24), _env_int('ETIKET_Y_OFFSET', 0)
+    satirlar, m = numara_duzenle(numara)
+    kom = [f'SIZE {ETIKET_W_MM} mm,{ETIKET_H_MM} mm', f'GAP {min(max(_env_int("ETIKET_GAP_MM", 3), 0), 20)} mm,0 mm',
+           f'DIRECTION {_env_int("ETIKET_YON", 1)}', 'REFERENCE 0,0',
+           f'DENSITY {min(max(_env_int("ETIKET_YOGUNLUK", 8), 1), 15)}', 'SPEED 4', 'CLS']
+    cw, ch, ara = 32 * m, 48 * m, 6
+    y = max((H - (len(satirlar) * ch + (len(satirlar) - 1) * ara)) // 2, 4)
+    for t in satirlar:
+        x = max((W - len(t) * cw) // 2, 0) + xo
+        for kayma in (0, m):                                         # 1-2 nokta kaydırıp tekrar: sahte kalın
+            kom.append(f'TEXT {x + kayma},{y + yo},"5",0,{m},{m},"{t}"')
+        y += ch + ara
+    return kom
+
+
+def numara_bas(numara, adet=1):
+    """Numara etiketini yazdır. (ok, mesaj) döner. Çift dokunuş denetimi etiket_bas ile aynı."""
+    try: komut = tspl_numara(numara)
+    except ValueError as e: return False, str(e)
+    anahtar = 'numara:' + re.sub(r'\D', '', str(numara))
+    simdi = time.monotonic()
+    with _cift_kilit:
+        for k in [k for k, v in _son_gonderim.items() if simdi - v > 60]: del _son_gonderim[k]
+        if simdi - _son_gonderim.get(anahtar, -99) < CIFT_DOKUNUS_SN:
+            return False, 'Etiket az önce gönderildi. Çift basmamak için 3 saniye bekle.'
+        onceki = _son_gonderim.get(anahtar); _son_gonderim[anahtar] = simdi
+    try: ok, mesaj = gonder(tspl_bayt(komut, adet))
+    except Exception as e:                    # noqa: BLE001
+        ok, mesaj = False, None; log.exception('Numara etiketi hazırlanamadı: %r', e)
+    if not ok:
+        with _cift_kilit:
+            if onceki is None: _son_gonderim.pop(anahtar, None)
+            else: _son_gonderim[anahtar] = onceki
+    return (ok, mesaj) if mesaj else (False, 'Etiket hazırlanamadı (iç hata). Kayıtlar data/uygulama.log dosyasında.')
+
+
 # ----------------------------------------------------------------- önizleme (yaklaşık; gerçek yazı tipleri biraz farklıdır)
 _FONT = {'1': (8, 12), '2': (12, 20), '3': (16, 24), '4': (24, 32), '5': (32, 48)}
 
@@ -424,6 +481,8 @@ def onizleme_png(komutlar):
         m = re.match(r'SIZE (\d+) mm,(\d+) mm', k)
         if m: w, h = int(m.group(1)) * NOKTA_MM, int(m.group(2)) * NOKTA_MM
     im = Image.new('L', (w, h), 255); d = ImageDraw.Draw(im)
+    # ETIKET_X/Y_OFFSET yazıcının kağıda kaymasını telafi eder; önizleme kağıtta görünecek hâli gösterir, o yüzden ofset geri çıkarılır
+    xo, yo = _env_int('ETIKET_X_OFFSET', 24), _env_int('ETIKET_Y_OFFSET', 0)
     kok = os.path.dirname(os.path.abspath(__file__))     # app/ (static/fonts burada)
     # Önce pakete eklenen yazı tipi (Windows/Linux fark etmez), yoksa sistemdekiler; hiçbiri yoksa küçük varsayılan yazı tipi
     yol = next((p for p in (os.path.join(kok, 'static', 'fonts', 'DejaVuSansMono-Bold.ttf'),
@@ -433,7 +492,7 @@ def onizleme_png(komutlar):
     for k in komutlar:
         m = re.match(r'TEXT (-?\d+),(-?\d+),"(\w)",0,(\d+),(\d+),"(.*)"$', k)
         if m:
-            x, y, f, xm, ym, t = int(m[1]), int(m[2]), m[3], int(m[4]), int(m[5]), m[6]
+            x, y, f, xm, ym, t = int(m[1]) - xo, int(m[2]) - yo, m[3], int(m[4]), int(m[5]), m[6]
             cw, ch = _FONT.get(f, (16, 24))
             for i, c in enumerate(t):
                 g = Image.new('L', (cw, ch), 255); gd = ImageDraw.Draw(g)
@@ -444,7 +503,7 @@ def onizleme_png(komutlar):
             continue
         m = re.match(r'QRCODE (-?\d+),(-?\d+),(\w),(\d+),\w,0,"(.*)"$', k)
         if m:
-            x, y, hc, url = int(m[1]), int(m[2]), int(m[4]), m[5]
+            x, y, hc, url = int(m[1]) - xo, int(m[2]) - yo, int(m[4]), m[5]
             q = qrcode.QRCode(error_correction=0, border=0); q.add_data(url); q.make(fit=True)
             for r_, satir in enumerate(q.get_matrix()):
                 for c_, v in enumerate(satir):

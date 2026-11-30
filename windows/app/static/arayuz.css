@@ -133,3 +133,9 @@ details>summary.card-header.fw-semibold{padding:.7rem 1rem}
 .salt-okunur{background-color:#eef0f2 !important;color:#495057;cursor:default}
 .bslk-ik{width:1.6rem;height:1.6rem;color:#d99a00}.ik-kucuk{width:1.05rem;height:1.05rem}.sil-dugme{border-radius:.6rem;padding:.35rem .75rem;font-weight:600}.input-group-lg>.btn .ik-svg{width:1.2rem;height:1.2rem}
 .cihaz-dugme{height:var(--cihaz-yuk,50px);display:inline-flex;align-items:center}
+
+/* masaüstü üst menü: düğme yazıları satıra bölünmesin, etiketler yalnız geniş ekranda (>=1500px) görünsün; aksi halde sığmayıp üst üste biniyordu */
+.navbar .nav-ana .btn{white-space:nowrap}
+.navbar .nav-et{display:none}
+@media(min-width:1500px){.navbar .nav-et{display:inline}}
+@media(max-width:1199.98px){.navbar .nav-ana{gap:.35rem!important}.navbar .nav-ana .btn{padding:.3rem .6rem;font-size:.9rem}}

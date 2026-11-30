@@ -192,5 +192,63 @@ class QrCikar(unittest.TestCase):
             self.assertGreater(html.index('id="instagram"'), html.index('id="iletisim"'))
 
 
+    # ---- Numara etiketi (QR yok, kayıt yok)
+    def test_numara_satirlara_bolunur(self):
+        EY = self.application.EY
+        for girdi in ("0532 111 22 33", "+90 532 111 22 33", "5321112233", "0 (532) 111-22-33"):
+            self.assertEqual(EY.numara_duzenle(girdi), (["0532", "111", "22 33"], 2), girdi)
+        satirlar, m = EY.numara_duzenle("+49 170 1234567")
+        self.assertEqual((satirlar, m), (["+49 170", "1234567"], 1))
+        for kotu in ("", "abc", "123", "0532 111 22 3x", "1" * 16, "0532;DROP"):
+            with self.assertRaises(ValueError, msg=kotu):
+                EY.numara_duzenle(kotu)
+
+    def test_numara_etiketi_yalniz_yazi_ve_qr_yok(self):
+        kom = self.application.EY.tspl_numara("0532 111 22 33")
+        self.assertFalse([k for k in kom if k.startswith("QRCODE")])
+        self.assertEqual(len([k for k in kom if k.startswith("TEXT")]), 6)        # 3 satır x sahte kalın
+        self.assertTrue(all(k.isascii() and "\n" not in k for k in kom))
+        r = self.client.get("/qr-cikar/numara/onizleme.png?n=0532+111+22+33")
+        self.assertEqual((r.status_code, r.mimetype), (200, "image/png"))
+        self.assertEqual(self.client.get("/qr-cikar/numara/onizleme.png?n=abc").status_code, 400)
+
+    def test_numara_onizleme_ortali_ve_ofset_onizlemeyi_kaydirmaz(self):
+        """Yazıcı ofseti kağıt kaymasını telafi eder; önizleme etiketin kendisini ortalı göstermeli."""
+        import io
+        from PIL import Image
+        EY = self.application.EY
+        for ofset in ("24", "0", "-16"):
+            with mock.patch.dict(os.environ, {"ETIKET_X_OFFSET": ofset}):
+                im = Image.open(io.BytesIO(EY.onizleme_png(EY.tspl_numara("0532 111 22 33")))).convert("L")
+                kutu = im.point(lambda v: 255 if v < 128 else 0).getbbox()
+                w, h = im.size
+                self.assertLess(abs((kutu[0] + kutu[2]) / 2 - w / 2), 12, f"ofset {ofset}: yatayda ortalı değil {kutu}")
+                self.assertLess(abs((kutu[1] + kutu[3]) / 2 - h / 2), 14, f"ofset {ofset}: düşeyde ortalı değil {kutu}")
+                self.assertTrue(any("TEXT %d," % (((w - 4 * 64) // 2) + int(ofset)) in k for k in EY.tspl_numara("0532 111 22 33")),
+                                "yazıcıya giden komutlarda ofset korunmalı")
+
+    def test_numara_yazdir_kaydetmez_ve_adeti_sinirlar(self):
+        with mock.patch.object(self.application.EY, "numara_bas", return_value=(True, "ok")) as m:
+            r = self.client.post("/qr-cikar/numara/yazdir", data={"numara": "0532 111 22 33", "adet": "99"},
+                                 headers={"X-CSRF-Token": self.csrf_token, "X-Requested-With": "fetch", "Accept": "application/json"})
+        self.assertEqual(r.status_code, 200)
+        m.assert_called_once_with("0532 111 22 33", adet=20)
+        with closing(sqlite3.connect(self.application.DB_PATH)) as c:             # numara hiçbir tabloya yazılmadı
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM qr_link WHERE url LIKE '%532%' OR ad LIKE '%532%'").fetchone()[0], 0)
+        self.assertNotIn("111 22 33", Path(self.application.LOG_DOSYA).read_text(encoding="utf-8") if getattr(self.application, "LOG_DOSYA", None) and os.path.exists(self.application.LOG_DOSYA) else "")
+
+    def test_numara_yazdir_gecersizde_basmaz_ve_giris_ister(self):
+        r = self.client.post("/qr-cikar/numara/yazdir", data={"numara": "abc", "adet": "1"},
+                             headers={"X-CSRF-Token": self.csrf_token, "X-Requested-With": "fetch", "Accept": "application/json"})
+        self.assertNotEqual(r.status_code, 200); self.assertFalse(r.get_json()["ok"])
+        anon = self.application.app.test_client()
+        self.assertEqual(anon.get("/qr-cikar/numara/onizleme.png?n=05321112233").status_code, 302)
+
+    def test_sayfada_numara_sekmesi_var(self):
+        html = self.client.get("/qr-cikar").get_data(as_text=True)
+        for parca in ('id="sk-no"', 'id="no-giris"', "/qr-cikar/numara/yazdir", "Numara kaydedilmez"):
+            self.assertIn(parca, html)
+
+
 if __name__ == "__main__":
     unittest.main()

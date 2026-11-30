@@ -84,3 +84,5 @@ Dönüş adresleri yalnızca uygulamanın bilinen iç sayfalarından kabul edili
 
 ## QR Çıkar (üst menüdeki QR simgesi)
 Web sitesi, Instagram ve istediğin linkler için USB etiket yazıcısından QR etiketi çıkarır. Liste alt alta; her satırda **Önizle** ve **Sil** düğmesi vardır. Önizle'ye basınca o satırın altında etiket önizlemesi, adet ve **Yazıcıdan Çıkart** açılır. Web sitesi ve (kurulumda yazıldıysa) Instagram listeye bir kez eklenir; silinince geri gelmez. "Link ekle" formuyla yenisi eklenir. Bu, araç etiketinden (Etiket / QR) ayrı bir sayfadır ve aynı yazıcı kodunu kullanır.
+
+**Numara sekmesi:** QR Çıkar sayfasının üstünde *Linkler / Numara* sekmeleri vardır. Numara sekmesinde telefon numarası yazılır (örn. `0532 111 22 33`, `+90…` da olur); etikette yalnızca büyük numara çıkar, önizleme yazarken görünür, adet seçilip USB'den basılır. Numara hiçbir yere kaydedilmez, günlüğe yalnız son 4 hane yazılır.

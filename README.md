@@ -7,7 +7,7 @@ Telefondan kullanılır, dükkandaki bir Windows bilgisayarda ya da Linux/Raspbe
 
 > ⚠️ **Lisans: yalnızca inceleme.** Bu depodaki kodu okuyabilirsin; çalıştırmak, kullanmak, kopyalamak veya dağıtmak için izin yoktur. Ayrıntı: [LICENSE](LICENSE).
 
-![Servis Defteri – panel](windows/docs/screenshots/03-panel.png)
+![Servis Defteri – panel](docs/screenshots/03-panel.png)
 
 ---
 
@@ -56,6 +56,12 @@ Araç gelir ──► Plaka + giriş km ──► Araç/müşteri otomatik bulun
 5. **QR Çıkar** – Üst menüdeki QR simgesi: web sitesi, Instagram ve istediğin linkler için aynı yazıcıdan QR etiketi. Alt alta liste; her satırda **Önizle** ve **Sil**. Önizle etiketi gösterir, altında adet ve **Yazıcıdan Çıkart** açılır.
 
 
+## 3D parça: numara standı
+
+QR Çıkar sayfasındaki **Numara** sekmesiyle çıkan etiket için torpido üstü katlanır stand (tek parça, Bambu A1 mini için hazır STL) [`3d/`](3d) klasöründedir; basım ayarları ve ölçü değiştirme: [`3d/README.md`](3d/README.md).
+
+![Numara standı](3d/numara-standi-onizleme.png)
+
 ## Özellikler
 
 - Tek ekranda **hızlı iş emri** (plaka biçimi doğrulama, araç/müşteri otomatik bulma)
@@ -70,20 +76,25 @@ Araç gelir ──► Plaka + giriş km ──► Araç/müşteri otomatik bulun
 
 
 
-## Ekran görüntüleri (Windows; Linux görüntüleri [`linux/docs/screenshots/`](linux/docs/screenshots) altında)
+## Ekran görüntüleri
+
+Telefon görünümü (güncel sürüm, 30 Kas 2026); masaüstü genişliği en altta. **Windows ve Linux paketlerinde arayüz aynıdır**; yalnızca kurulum ve betikler farklıdır. Görüntüler örnek (uydurma) verilerle alınmıştır. Dosyalar: [`docs/screenshots/`](docs/screenshots).
 
 | | | |
 |---|---|---|
-| ![Vitrin](windows/docs/screenshots/01-vitrin.png) <br> Vitrin | ![Giriş](windows/docs/screenshots/02-giris.png) <br> Giriş | ![Panel](windows/docs/screenshots/03-panel.png) <br> Panel |
-| ![Hızlı iş emri](windows/docs/screenshots/04-yeni-is-emri.png) <br> Hızlı iş emri | ![İşlem seçici](windows/docs/screenshots/05-islem-secici.png) <br> İşlem seçici | ![İş emirleri](windows/docs/screenshots/06-is-emirleri.png) <br> İş emirleri |
-| ![Araçlar](windows/docs/screenshots/07-araclar.png) <br> Araçlar | ![Müşterinin araçları](windows/docs/screenshots/08-musteri-araclari.png) <br> Müşterinin araçları | ![QR kartı (müşteri)](windows/docs/screenshots/09-qr-musteri.png) <br> QR kartı (müşteri) |
-| ![QR kartı (usta girişli)](windows/docs/screenshots/10-qr-usta.png) <br> QR kartı (usta girişli) | ![Etiket ekranı](windows/docs/screenshots/11-etiket-ekrani.png) <br> Etiket ekranı | ![İstatistik](windows/docs/screenshots/12-istatistik.png) <br> İstatistik |
-| ![İş emri düzenle](windows/docs/screenshots/13-is-emri-duzenle.png) <br> İş emri düzenle | ![Eklediklerim](windows/docs/screenshots/15-eklediklerim.png) <br> Eklediklerim | ![Dışa aktarma](windows/docs/screenshots/16-disa-aktar.png) <br> Dışa aktarma |
-| ![Entegrasyon: eşleşmeyen kayıtlar](windows/docs/screenshots/17-eslesmeyen-kayitlar.png) <br> Entegrasyon: eşleşmeyen kayıtlar | ![Cihaz adı](windows/docs/screenshots/18-cihaz-adi.png) <br> Cihaz adı | ![Hareketler](windows/docs/screenshots/19-hareketler.png) <br> Hareketler |
-| ![Dış sistem: reddedilenler](windows/docs/screenshots/20-dis-sistem-reddedilen.png) <br> Dış sistem: reddedilenler | ![Hasar haritası](windows/docs/screenshots/21-hasar-haritasi.png) <br> Hasar haritası | ![Hasar paneli](windows/docs/screenshots/22-hasar-paneli.png) <br> Hasar paneli |
-| ![İş emri kartında hasar](windows/docs/screenshots/23-hasar-is-emri-karti.png) <br> İş emri kartında hasar | ![QR Çıkar](windows/docs/screenshots/24-qr-cikar.png) <br> QR Çıkar: web sitesi, Instagram ve linkler | ![QR Çıkar önizleme](windows/docs/screenshots/25-qr-cikar-onizleme.png) <br> Önizle → etiket önizleme + Yazıcıdan Çıkart |
+| ![Vitrin](docs/screenshots/01-vitrin.png) <br> Vitrin | ![Giriş](docs/screenshots/02-giris.png) <br> Giriş | ![Panel](docs/screenshots/03-panel.png) <br> Panel |
+| ![Yeni iş emri](docs/screenshots/04-yeni-is-emri.png) <br> Yeni iş emri | ![İşlem seçici](docs/screenshots/05-islem-secici.png) <br> İşlem seçici | ![İş emirleri](docs/screenshots/06-is-emirleri.png) <br> İş emirleri |
+| ![Araçlar](docs/screenshots/07-araclar.png) <br> Araçlar | ![Müşterinin araçları](docs/screenshots/08-musteri-araclari.png) <br> Müşterinin araçları | ![QR kartı (müşteri)](docs/screenshots/09-qr-musteri.png) <br> QR kartı (müşteri) |
+| ![QR kartı (usta girişli)](docs/screenshots/10-qr-usta.png) <br> QR kartı (usta girişli) | ![Etiket ekranı](docs/screenshots/11-etiket-ekrani.png) <br> Etiket ekranı | ![İstatistik](docs/screenshots/12-istatistik.png) <br> İstatistik |
+| ![İş emri düzenle](docs/screenshots/13-is-emri-duzenle.png) <br> İş emri düzenle | ![Eklediklerim](docs/screenshots/15-eklediklerim.png) <br> Eklediklerim | ![Dışa aktarma](docs/screenshots/16-disa-aktar.png) <br> Dışa aktarma |
+| ![Entegrasyon: eşleşmeyen kayıtlar](docs/screenshots/17-eslesmeyen-kayitlar.png) <br> Entegrasyon: eşleşmeyen kayıtlar | ![Cihaz adı](docs/screenshots/18-cihaz-adi.png) <br> Cihaz adı | ![Hareketler](docs/screenshots/19-hareketler.png) <br> Hareketler |
+| ![Dış sistem: reddedilenler](docs/screenshots/20-dis-sistem-reddedilen.png) <br> Dış sistem: reddedilenler | ![Hasar haritası](docs/screenshots/21-hasar-haritasi.png) <br> Hasar haritası | ![Hasar paneli](docs/screenshots/22-hasar-paneli.png) <br> Hasar paneli |
+| ![İş emri kartında hasar](docs/screenshots/23-hasar-is-emri-karti.png) <br> İş emri kartında hasar | ![QR Çıkar](docs/screenshots/24-qr-cikar.png) <br> QR Çıkar: web sitesi, Instagram ve linkler | ![QR Çıkar önizleme](docs/screenshots/25-qr-cikar-onizleme.png) <br> Önizle → etiket önizleme + Yazıcıdan Çıkart |
+| ![Numara etiketi](docs/screenshots/26-qr-cikar-numara.png) <br> Numara sekmesi: yalnız numara etiketi | | |
 
-> Ekran görüntülerindeki tüm isimler, plakalar ve telefonlar uydurmadır. Görüntüler önceki bir sürümden alınmış olabilir; ayrıntılar değişmiş olabilir.
+**Masaüstü (1280 px)**
+
+![Masaüstü – iş emirleri](docs/screenshots/14-masaustu-is-emirleri.png)
 
 ## Teknoloji
 
