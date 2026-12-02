@@ -213,19 +213,30 @@ class QrCikar(unittest.TestCase):
         self.assertEqual(self.client.get("/qr-cikar/numara/onizleme.png?n=abc").status_code, 400)
 
     def test_numara_onizleme_ortali_ve_ofset_onizlemeyi_kaydirmaz(self):
-        """Yazıcı ofseti kağıt kaymasını telafi eder; önizleme etiketin kendisini ortalı göstermeli."""
+        """Yazıcı kaymasını telafi eden ofset yalnız komutlarda olur; önizleme etiketin kendisini (kağıtta görünecek hâli) ortalı gösterir."""
         import io
         from PIL import Image
         EY = self.application.EY
-        for ofset in ("24", "0", "-16"):
-            with mock.patch.dict(os.environ, {"ETIKET_X_OFFSET": ofset}):
-                im = Image.open(io.BytesIO(EY.onizleme_png(EY.tspl_numara("0532 111 22 33")))).convert("L")
+        for xo, yo in (("-4", "-9"), ("0", "0"), ("24", "-16"), ("-20", "12")):
+            with mock.patch.dict(os.environ, {"NUMARA_X_OFFSET": xo, "NUMARA_Y_OFFSET": yo, "ETIKET_X_OFFSET": "24"}):
+                kom = EY.tspl_numara("0532 111 22 33")
+                im = Image.open(io.BytesIO(EY.onizleme_png(kom, EY.numara_ofset()))).convert("L")
                 kutu = im.point(lambda v: 255 if v < 128 else 0).getbbox()
                 w, h = im.size
-                self.assertLess(abs((kutu[0] + kutu[2]) / 2 - w / 2), 12, f"ofset {ofset}: yatayda ortalı değil {kutu}")
-                self.assertLess(abs((kutu[1] + kutu[3]) / 2 - h / 2), 14, f"ofset {ofset}: düşeyde ortalı değil {kutu}")
-                self.assertTrue(any("TEXT %d," % (((w - 4 * 64) // 2) + int(ofset)) in k for k in EY.tspl_numara("0532 111 22 33")),
-                                "yazıcıya giden komutlarda ofset korunmalı")
+                self.assertLess(abs((kutu[0] + kutu[2]) / 2 - w / 2), 12, f"ofset {xo},{yo}: yatayda ortalı değil {kutu}")
+                self.assertLess(abs((kutu[1] + kutu[3]) / 2 - h / 2), 14, f"ofset {xo},{yo}: düşeyde ortalı değil {kutu}")
+                ilk = next(k for k in kom if k.startswith("TEXT"))
+                self.assertTrue(ilk.startswith("TEXT %d," % (((w - 4 * 64) // 2) + int(xo))), "komutlarda ofset korunmalı: " + ilk)
+
+    def test_numara_etiketi_qr_ofsetinden_etkilenmez_ve_kenara_dayanmaz(self):
+        EY = self.application.EY
+        with mock.patch.dict(os.environ, {"ETIKET_X_OFFSET": "24", "ETIKET_Y_OFFSET": "8"}):
+            a = EY.tspl_numara("0532 111 22 33")
+        with mock.patch.dict(os.environ, {"ETIKET_X_OFFSET": "-40", "ETIKET_Y_OFFSET": "-8"}):
+            self.assertEqual(a, EY.tspl_numara("0532 111 22 33"))
+        # varsayılan ofsetle bile alt/üst kenarda 8 noktadan (1 mm) fazla pay kalmalı; yazı 3 satır x 96 nokta
+        satirlar_y = [int(k.split(",")[1]) for k in a if k.startswith("TEXT")]
+        self.assertGreaterEqual(min(satirlar_y), 0); self.assertLessEqual(max(satirlar_y) + 96, 320 - 4)
 
     def test_numara_yazdir_kaydetmez_ve_adeti_sinirlar(self):
         with mock.patch.object(self.application.EY, "numara_bas", return_value=(True, "ok")) as m:

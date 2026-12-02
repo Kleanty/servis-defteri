@@ -1,12 +1,12 @@
 {% extends 'base.html' %}{% from '_form_makro.html' import marka_sec, yakit_sec, sanziman_sec, yil_sec, form_js %}{% block content %}
 <h4>🚗 Araç Düzenle</h4>
-<form method="post" class="card p-3" autocomplete="off"><input type="hidden" name="geri" value="{{geri or ''}}">
+<form method="post" class="card p-3" autocomplete="off" data-dogrula><input type="hidden" name="geri" value="{{geri or ''}}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label class="form-label" for="a_musteri">Müşteri</label>
   <select class="form-select mb-2" id="a_musteri" name="musteri_id" required>{% for m in musteri_listesi %}<option value="{{m.id}}" {% if m.id==a.musteri_id %}selected{% endif %}>{{m.ad_soyad}}</option>{% endfor %}</select>
   <div class="row g-2">
     <div class="col-12 col-md-4"><label class="form-label" for="plaka-alan">Plaka</label>
-      <input class="form-control fw-bold" id="plaka-alan" name="plaka" value="{{a.plaka|plaka_goster}}" required maxlength="14" autocapitalize="characters" spellcheck="false">
+      <input class="form-control fw-bold" id="plaka-alan" name="plaka" data-kural="plaka" data-ozel="#ozel-alan" value="{{a.plaka|plaka_goster}}" required maxlength="14" autocapitalize="characters" spellcheck="false">
       <div class="form-check mt-1"><input class="form-check-input" type="checkbox" name="ozel_plaka" value="1" id="ozel-alan"><label class="form-check-label small-muted" for="ozel-alan">Özel / yabancı plaka</label></div></div>
     <div class="col-6 col-md-4"><label class="form-label">Marka</label>{{ marka_sec(a.marka or '') }}</div>
     <div class="col-6 col-md-4"><label class="form-label" for="a_model">Model</label><input class="form-control" id="a_model" name="model" value="{{a.model or ''}}" maxlength="40"></div>

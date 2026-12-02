@@ -4,13 +4,13 @@
   <a class="text-decoration-none text-reset" href="{{url_for('arac_detay',arac_id=ust.id)}}"><span class="fs-2 fw-bold lh-1">{{ust.plaka|plaka_goster}}</span> <span class="small-muted">›</span><div class="fw-semibold">{{ust.ad_soyad}}{% if ust.marka or ust.model %} <span class="small-muted fw-normal">· {{((ust.marka or '')~' '~(ust.model or ''))|trim}}</span>{% endif %}</div></a>
   {% if ust.telefon|tel_ara %}<div class="d-flex gap-2 mt-2"><a class="btn btn-outline-primary flex-fill" href="{{ust.telefon|tel_ara}}">📞 Ara</a><a class="btn btn-outline-success flex-fill" target="_blank" rel="noopener" href="{{ust.telefon|wa_tel}}">💬 WhatsApp</a></div>{% endif %}
 </div></div>
-<form method="post" class="card p-3" autocomplete="off">
+<form method="post" class="card p-3" autocomplete="off" data-dogrula>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="geri" value="{{geri or ''}}">
   <details class="mb-2"><summary class="small-muted" style="cursor:pointer">Aracı değiştir (yanlış araca açıldıysa)</summary>
   <select class="form-select mt-1" id="arac_id" name="arac_id" aria-label="Araç">{% for a in arac_listesi %}<option value="{{a.id}}" {% if a.id==i.arac_id %}selected{% endif %}>{{a.plaka|plaka_goster}} — {{a.ad_soyad}}</option>{% endfor %}</select></details>
   <div class="row g-2">
     <div class="col-md-4"><label class="form-label" for="gelis_at">Geliş</label><input class="form-control" id="gelis_at" type="datetime-local" name="gelis_at" value="{{(i.gelis_at|replace(' ','T'))[:16] if i.gelis_at else ''}}"></div>
-    <div class="col-md-2"><label class="form-label" for="giris_km">Giriş KM *</label><input class="form-control" id="giris_km" name="giris_km" inputmode="numeric" required value="{{i.giris_km or ''}}"></div>
+    <div class="col-md-2"><label class="form-label" for="giris_km">Giriş KM *</label><input class="form-control" id="giris_km" name="giris_km" inputmode="numeric" data-kural="km" maxlength="11" required value="{{i.giris_km or ''}}"></div>
     <div class="col-md-4"><label class="form-label" for="gidis_at">Gidiş</label><input class="form-control" id="gidis_at" type="datetime-local" name="gidis_at" value="{{(i.gidis_at|replace(' ','T'))[:16] if i.gidis_at else ''}}"></div>
   </div>
   <div class="form-label mt-3 mb-1" id="durumEt">Durum</div>

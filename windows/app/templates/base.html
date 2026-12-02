@@ -40,7 +40,7 @@ body{background:#f1f5f9}
 .bildirim{font-size:1.15rem;font-weight:600;border-width:2px}
 body.klavye .altmenu{display:none}   /* işlem kutusuna yazarken alt menü sonuçların üstüne binmesin */
 </style>
-<link href="{{ url_for('static', filename='arayuz.css') }}?v=15" rel="stylesheet">
+<link href="{{ url_for('static', filename='arayuz.css') }}?v=16" rel="stylesheet">
 <link href="{{ url_for('static', filename='hasar.css') }}?v=4" rel="stylesheet"></head>
 <body class="bg-light">
 {% set ep=request.endpoint %}
@@ -85,6 +85,7 @@ body.klavye .altmenu{display:none}   /* işlem kutusuna yazarken alt menü sonu�
 
 <script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
 <script src="{{ url_for('static', filename='hasar.js') }}?v=3" defer></script>
+<script src="{{ url_for('static', filename='dogrula.js') }}?v=1" defer></script>
 <script>
 // data-confirm="Soru?" olan form/buton için büyük onay penceresi (tarayıcının küçük confirm kutusu yerine)
 (function(){

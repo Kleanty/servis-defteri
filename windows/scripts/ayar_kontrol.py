@@ -23,7 +23,7 @@ def main():
         if sonuc != 'ok':
             print('HATA: ' + 'Veritabanı dosyası (data/servis.db) bozuk görünüyor: %s. Servis BAŞLATILMADI; dosyaya dokunulmadı. Çözüm: yedekten geri yükle (Windows: SERVIS-DEFTERI.bat > 5, Linux: ./servis geri-yukle).' % sonuc, flush=True); return 78
     config.env_sayi('ENTEGRASYON_KM_TOLERANS', 50, 0, 100000, tam=True); config.env_sayi('ENTEGRASYON_GUN_ARALIGI', 5.0, 0, 3650)
-    for ad in ('ETIKET_X_OFFSET', 'ETIKET_Y_OFFSET', 'ETIKET_GAP_MM', 'ETIKET_YON', 'ETIKET_YOGUNLUK'): config.env_sayi(ad, 0, -1000, 1000, tam=True)
+    for ad in ('ETIKET_X_OFFSET', 'ETIKET_Y_OFFSET', 'ETIKET_GAP_MM', 'ETIKET_YON', 'ETIKET_YOGUNLUK', 'NUMARA_X_OFFSET', 'NUMARA_Y_OFFSET'): config.env_sayi(ad, 0, -1000, 1000, tam=True)
     print('Ayarlar tamam: port %d%s' % (port, (' (%d uyarı, yukarıda)' % len(config.AYAR_UYARILARI)) if config.AYAR_UYARILARI else ''), flush=True)
     return 0
 

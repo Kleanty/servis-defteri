@@ -229,6 +229,21 @@ def temiz_tel(t):
     if d.startswith('90') and len(d)==12: d='0'+d[2:]
     elif len(d)==10 and d[0]!='0': d='0'+d
     return d
+EPOSTA_RE=re.compile(r'^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]{2,}$')
+def musteri_form_oku(f,eski=None):
+    """Müşteri ekle/düzenle formu: (değerler, hata). Telefon 11 haneli TR numarası olmalı (boş olabilir); fazla/eksik hane, harf, iki numara reddedilir.
+    Kayıtlı eski numara hiç değiştirilmediyse olduğu gibi kabul edilir (eski biçimli kayıt başka alanı düzenlemeyi engellemesin)."""
+    ham=f.get('telefon','').strip(); tel=''
+    if ham:
+        if eski is not None and ham in (str(eski['telefon'] or ''),tel_goster(eski['telefon'])): tel=str(eski['telefon'] or '')
+        else:
+            tel=temiz_tel(ham)
+            if re.search(r'[A-Za-zÇĞİÖŞÜçğıöşü]',ham) or not TEL_RE.match(tel):
+                n=len(re.sub(r'\D','',ham))
+                return None,('Telefon geçersiz'+(f': {n} hane girdin. ' if n else '. ')+'11 haneli tek numara olmalı (örn. 0532 111 22 33).')
+    ep=f.get('eposta','').strip()
+    if ep and (len(ep)>120 or not EPOSTA_RE.match(ep)): return None,'E-posta geçersiz. Örnek: ad@ornek.com (boş bırakabilirsin).'
+    return {'ad_soyad':tr_upper(f.get('ad_soyad',''))[:100] or ISIMSIZ_ON_EK,'telefon':tel,'eposta':ep,'adres':f.get('adres','').strip()[:250],'notlar':f.get('notlar','').strip()[:1000]},None
 # --- ARAÇ FORMU LİSTELERİ ---
 # Türkiye'de en yaygın markalar (elektrikli-only markalar bilerek yok). Model serbest metin.
 MARKALAR=['Fiat','Renault','Volkswagen','Ford','Opel','Hyundai','Toyota','Peugeot','Citroën','Dacia','Honda','Skoda','Nissan','Seat','Mercedes-Benz','BMW','Audi','Kia','Mazda','Chevrolet','Suzuki','Mitsubishi','Volvo','Alfa Romeo','Mini','Jeep','Land Rover','Tofaş','Lada','Daewoo']
@@ -466,15 +481,20 @@ def disa_aktar_csv(tur):
 @app.route('/musteriler/ekle',methods=['POST'])
 @login_required
 def musteri_ekle():
-    ad=tr_upper(request.form.get('ad_soyad',''))[:100] or ISIMSIZ_ON_EK   # isim zorunlu değil
-    t=now(); db=get_db(); db.execute('INSERT INTO musteriler(ad_soyad,telefon,eposta,adres,notlar,olusturuldu_at,guncellendi_at) VALUES(?,?,?,?,?,?,?)',(ad,request.form.get('telefon','').strip(),request.form.get('eposta','').strip(),request.form.get('adres','').strip(),request.form.get('notlar','').strip(),t,t)); db.commit(); log_olay('Müşteri eklendi'); flash('Müşteri eklendi.','success'); return redirect(url_for('musteriler'))
+    v,hata=musteri_form_oku(request.form)
+    if hata: flash(hata,'danger'); return redirect(url_for('musteriler'))
+    t=now(); db=get_db(); db.execute('INSERT INTO musteriler(ad_soyad,telefon,eposta,adres,notlar,olusturuldu_at,guncellendi_at) VALUES(?,?,?,?,?,?,?)',(v['ad_soyad'],v['telefon'],v['eposta'],v['adres'],v['notlar'],t,t)); db.commit(); log_olay('Müşteri eklendi'); flash('Müşteri eklendi.','success'); return redirect(url_for('musteriler'))
 @app.route('/musteriler/duzenle/<int:musteri_id>',methods=['GET','POST'])
 @login_required
 def musteri_duzenle(musteri_id):
     db=get_db(); row=db.execute('SELECT * FROM musteriler WHERE id=?',(musteri_id,)).fetchone()
     if not row: abort(404)
     if request.method=='POST':
-        db.execute('UPDATE musteriler SET ad_soyad=?,telefon=?,eposta=?,adres=?,notlar=?,guncellendi_at=? WHERE id=?',(tr_upper(request.form.get('ad_soyad',''))[:100] or ISIMSIZ_ON_EK,request.form.get('telefon','').strip(),request.form.get('eposta','').strip(),request.form.get('adres','').strip(),request.form.get('notlar','').strip(),now(),musteri_id)); db.commit(); log_olay(f'Müşteri #{musteri_id} düzenlendi'); flash('Müşteri güncellendi.','success'); return redirect(url_for('musteriler'))
+        v,hata=musteri_form_oku(request.form,row)
+        if hata:
+            flash(hata,'danger'); girilen=dict(row); girilen.update({k:request.form.get(k,'') for k in ('ad_soyad','telefon','eposta','adres','notlar')})
+            return render_template('musteri_duzenle.html',m=girilen,arac_say=db.execute('SELECT COUNT(*) FROM araclar WHERE musteri_id=?',(musteri_id,)).fetchone()[0]),400
+        db.execute('UPDATE musteriler SET ad_soyad=?,telefon=?,eposta=?,adres=?,notlar=?,guncellendi_at=? WHERE id=?',(v['ad_soyad'],v['telefon'],v['eposta'],v['adres'],v['notlar'],now(),musteri_id)); db.commit(); log_olay(f'Müşteri #{musteri_id} düzenlendi'); flash('Müşteri güncellendi.','success'); return redirect(url_for('musteriler'))
     return render_template('musteri_duzenle.html',m=row,arac_say=db.execute('SELECT COUNT(*) FROM araclar WHERE musteri_id=?',(musteri_id,)).fetchone()[0])
 @app.route('/musteriler/sil/<int:musteri_id>',methods=['POST'])
 @login_required
@@ -513,7 +533,7 @@ def arac_ekle():
     if not f.get('ozel_plaka') and not PLAKA_RE.match(p): flash('Plaka biçimi geçersiz. Örnek: 35 ABC 123. Özel/yabancı plakaysa kutuyu işaretle.','danger'); return redirect(url_for('araclar'))
     yakit=f.get('yakit_tipi','').strip(); t=now(); db=get_db()
     try:
-        db.execute('''INSERT INTO araclar(musteri_id,plaka,marka,model,model_yili,yakit_tipi,sanziman,renk,lpg_durumu,notlar,qr_token,olusturuldu_at,guncellendi_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)''',(mid,p,marka_al(f),f.get('model','').strip()[:40],yil_al(f.get('model_yili')),yakit,f.get('sanziman','').strip(),f.get('renk','').strip()[:30],1 if 'LPG' in yakit.upper() else 0,f.get('notlar','').strip(),secrets.token_urlsafe(18),t,t)); db.commit(); log_olay(f'Araç eklendi: {plaka_goster(p)}'); flash(f'Araç eklendi: {plaka_goster(p)}','success')
+        db.execute('''INSERT INTO araclar(musteri_id,plaka,marka,model,model_yili,yakit_tipi,sanziman,renk,lpg_durumu,notlar,qr_token,olusturuldu_at,guncellendi_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)''',(mid,p,marka_al(f),f.get('model','').strip()[:40],yil_al(f.get('model_yili')),yakit,f.get('sanziman','').strip(),f.get('renk','').strip()[:30],1 if 'LPG' in yakit.upper() else 0,f.get('notlar','').strip()[:1000],secrets.token_urlsafe(18),t,t)); db.commit(); log_olay(f'Araç eklendi: {plaka_goster(p)}'); flash(f'Araç eklendi: {plaka_goster(p)}','success')
     except sqlite3.IntegrityError: flash(f'{plaka_goster(p)} plakası zaten kayıtlı.','danger')
     return redirect(url_for('araclar'))
 @app.route('/araclar/<int:arac_id>')
@@ -536,7 +556,7 @@ def arac_duzenle(arac_id):
         if not db.execute('SELECT 1 FROM musteriler WHERE id=?',(f.get('musteri_id'),)).fetchone(): flash('Seçilen müşteri bulunamadı.','danger'); return redirect(url_for('arac_duzenle',arac_id=arac_id))
         if not f.get('ozel_plaka') and not PLAKA_RE.match(p): flash('Plaka biçimi geçersiz. Örnek: 35 ABC 123. Özel/yabancı plakaysa kutuyu işaretle.','danger'); return redirect(url_for('arac_duzenle',arac_id=arac_id))
         try:
-            db.execute('''UPDATE araclar SET musteri_id=?,plaka=?,marka=?,model=?,model_yili=?,yakit_tipi=?,sanziman=?,renk=?,lpg_durumu=?,notlar=?,guncellendi_at=? WHERE id=?''',(f.get('musteri_id'),p,marka_al(f),f.get('model','').strip()[:40],yil_al(f.get('model_yili')),yakit,f.get('sanziman','').strip(),f.get('renk','').strip()[:30],1 if 'LPG' in yakit.upper() else 0,f.get('notlar','').strip(),now(),arac_id)); db.commit(); log_olay(f'Araç #{arac_id} düzenlendi: {plaka_goster(p)}'); flash('Araç güncellendi.','success'); return redirect(_geri_url(request.values.get('geri')) or url_for('arac_detay',arac_id=arac_id))
+            db.execute('''UPDATE araclar SET musteri_id=?,plaka=?,marka=?,model=?,model_yili=?,yakit_tipi=?,sanziman=?,renk=?,lpg_durumu=?,notlar=?,guncellendi_at=? WHERE id=?''',(f.get('musteri_id'),p,marka_al(f),f.get('model','').strip()[:40],yil_al(f.get('model_yili')),yakit,f.get('sanziman','').strip(),f.get('renk','').strip()[:30],1 if 'LPG' in yakit.upper() else 0,f.get('notlar','').strip()[:1000],now(),arac_id)); db.commit(); log_olay(f'Araç #{arac_id} düzenlendi: {plaka_goster(p)}'); flash('Araç güncellendi.','success'); return redirect(_geri_url(request.values.get('geri')) or url_for('arac_detay',arac_id=arac_id))
         except sqlite3.IntegrityError: flash(f'{plaka_goster(p)} plakası başka bir araçta kayıtlı.','danger'); return redirect(url_for('arac_duzenle',arac_id=arac_id))
     kayitlar=db.execute('SELECT id,durum,gelis_at,gidis_at,giris_km,COALESCE(NULLIF(yapilan_islem,\'\'),NULLIF(gelis_nedeni,\'\'),\'-\') islem FROM is_emirleri WHERE arac_id=? ORDER BY gelis_at DESC,id DESC',(arac_id,)).fetchall()
     return render_template('arac_duzenle.html',kayitlar=kayitlar,a=a,geri=_geri_url(request.values.get('geri')),musteri_listesi=db.execute('SELECT id,ad_soyad FROM musteriler ORDER BY ad_soyad').fetchall())
@@ -788,7 +808,7 @@ def qr_cikar_yazdir(link_id):
 def qr_cikar_numara_onizleme():
     try: kom=EY.tspl_numara(request.args.get('n',''))
     except ValueError as e: return Response(str(e),status=400,mimetype='text/plain')
-    return Response(EY.onizleme_png(kom),mimetype='image/png')
+    return Response(EY.onizleme_png(kom,EY.numara_ofset()),mimetype='image/png')
 @app.route('/qr-cikar/numara/yazdir',methods=['POST'])
 @login_required
 def qr_cikar_numara_yazdir():

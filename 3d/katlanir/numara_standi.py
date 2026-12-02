@@ -12,7 +12,7 @@ M = 'manifold'
 
 ETIKET_G, ETIKET_Y = 58.0, 40.0
 PAY_YAN, PAY_ALT = 4.0, 3.0
-EGIM = 75.0
+EGIM = float(os.environ.get('EGIM', 65.0))   # levhanın yerle açısı (90 = dik; 65 = 25° geri yaslı, yukarı bakar)
 TABAN_D = 38.0
 LEVHA_K = 2.8               # ön levha kalınlığı
 CEP_PAYI, CEP_DERIN = 0.5, 0.6     # etiket cebi: etiketten 0.5 geniş, 0.6 derin çukur

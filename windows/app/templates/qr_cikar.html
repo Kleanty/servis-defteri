@@ -61,10 +61,10 @@
 
 <div class="qc-card">
   <h6 class="mb-2">Link ekle</h6>
-  <form method="post" action="{{url_for('qr_cikar_ekle')}}" autocomplete="off">
+  <form method="post" action="{{url_for('qr_cikar_ekle')}}" autocomplete="off" data-dogrula>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input class="form-control form-control-lg mb-2" name="ad" maxlength="14" placeholder="Ad (örn. Konum)" aria-label="Etiketteki ad" required>
-    <input class="form-control form-control-lg mb-2" name="url" inputmode="url" maxlength="200" placeholder="https://..." aria-label="Adres" required>
+    <input class="form-control form-control-lg mb-2" name="ad" maxlength="14" data-kural="dolu" data-min="2" data-max="14" placeholder="Ad (örn. Konum)" aria-label="Etiketteki ad" required>
+    <input class="form-control form-control-lg mb-2" name="url" inputmode="url" maxlength="200" data-kural="url" placeholder="https://..." aria-label="Adres" required>
     <button class="btn btn-primary btn-lg w-100 fw-bold">➕ Ekle</button>
   </form>
   <div class="small text-muted mt-2">Etikette ad büyük harfle yazılır. Adres http:// veya https:// ile başlamalı; Türkçe harf ve boşluk olmamalı.</div>

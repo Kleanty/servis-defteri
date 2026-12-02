@@ -18,6 +18,8 @@ Ortam değişkenleri (hepsi isteğe bağlı):
     ETIKET_X_OFFSET  sağa/sola kaydırma (nokta; 8 nokta = 1 mm), varsayılan 24 (3 mm sağa)
     ETIKET_Y_OFFSET  yukarı/aşağı kaydırma (nokta; eksi = yukarı), varsayılan 0 (eskisine göre 2 mm yukarı)
     ETIKET_YOGUNLUK  koyuluk 1-15, varsayılan 8
+    NUMARA_X_OFFSET  yalnız Numara etiketi için sağa/sola kaydırma (nokta), varsayılan -4 (0,5 mm sola)
+    NUMARA_Y_OFFSET  yalnız Numara etiketi için yukarı/aşağı kaydırma (nokta; eksi = yukarı), varsayılan -9 (yaklaşık 1 mm yukarı)
 """
 import errno, glob, io, logging, os, re, select, sys, threading, time
 
@@ -429,10 +431,15 @@ def numara_duzenle(ham):
     return [x[:13] for x in satirlar + [su] if x][:4], 1
 
 
+def numara_ofset():
+    """Numara etiketinin kaydırması (x, y nokta). QR etiketinin ofsetinden bağımsızdır: gerçek baskıda yazı ~3,5 mm sağa kayıyor ve alt satır kenara değiyordu."""
+    return _env_int('NUMARA_X_OFFSET', -4), _env_int('NUMARA_Y_OFFSET', -9)
+
+
 def tspl_numara(numara):
     """Yalnız büyük, kalın numara yazan etiketin TSPL komutları (58 x 40 mm, ortalı)."""
     W, H = ETIKET_W_MM * NOKTA_MM, ETIKET_H_MM * NOKTA_MM
-    xo, yo = _env_int('ETIKET_X_OFFSET', 24), _env_int('ETIKET_Y_OFFSET', 0)
+    xo, yo = numara_ofset()
     satirlar, m = numara_duzenle(numara)
     kom = [f'SIZE {ETIKET_W_MM} mm,{ETIKET_H_MM} mm', f'GAP {min(max(_env_int("ETIKET_GAP_MM", 3), 0), 20)} mm,0 mm',
            f'DIRECTION {_env_int("ETIKET_YON", 1)}', 'REFERENCE 0,0',
@@ -472,7 +479,7 @@ def numara_bas(numara, adet=1):
 _FONT = {'1': (8, 12), '2': (12, 20), '3': (16, 24), '4': (24, 32), '5': (32, 48)}
 
 
-def onizleme_png(komutlar):
+def onizleme_png(komutlar, ofset=None):
     """TSPL komutlarından kabaca bir PNG üretir: yerleşimin sığıp sığmadığını yazıcı olmadan görmek için."""
     from PIL import Image, ImageDraw, ImageFont
     import qrcode
@@ -482,7 +489,7 @@ def onizleme_png(komutlar):
         if m: w, h = int(m.group(1)) * NOKTA_MM, int(m.group(2)) * NOKTA_MM
     im = Image.new('L', (w, h), 255); d = ImageDraw.Draw(im)
     # ETIKET_X/Y_OFFSET yazıcının kağıda kaymasını telafi eder; önizleme kağıtta görünecek hâli gösterir, o yüzden ofset geri çıkarılır
-    xo, yo = _env_int('ETIKET_X_OFFSET', 24), _env_int('ETIKET_Y_OFFSET', 0)
+    xo, yo = ofset if ofset is not None else (_env_int('ETIKET_X_OFFSET', 24), _env_int('ETIKET_Y_OFFSET', 0))
     kok = os.path.dirname(os.path.abspath(__file__))     # app/ (static/fonts burada)
     # Önce pakete eklenen yazı tipi (Windows/Linux fark etmez), yoksa sistemdekiler; hiçbiri yoksa küçük varsayılan yazı tipi
     yol = next((p for p in (os.path.join(kok, 'static', 'fonts', 'DejaVuSansMono-Bold.ttf'),

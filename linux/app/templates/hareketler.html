@@ -4,9 +4,9 @@
 {% if ben %}<div class="alert alert-success py-2 fw-semibold">Bu cihaz: <b>{{ben.ad}} · #{{ben.kod}}</b></div>{% endif %}
 <details class="card shadow-sm mb-3"><summary class="card-header fw-semibold" style="cursor:pointer">📱 Cihazlar ({{cihazlar|length}})</summary>
   <div class="list-group list-group-flush">{% for c in cihazlar %}
-    <form method="post" action="{{url_for('hareketler_cihaz_ad',cid=c.id)}}" class="list-group-item d-flex gap-2 align-items-start flex-wrap">
+    <form method="post" action="{{url_for('hareketler_cihaz_ad',cid=c.id)}}" class="list-group-item d-flex gap-2 align-items-start flex-wrap" data-dogrula>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="flex-grow-1" style="min-width:12rem"><input class="form-control" name="ad" value="{{c.ad}}" maxlength="30" minlength="2"><div class="small-muted mt-1">#{{c.kod}} · son: {{c.son[:16] if c.son else '-'}} · {{c.n}} kayıt</div></div>
+      <div class="flex-grow-1" style="min-width:12rem"><input class="form-control" name="ad" value="{{c.ad}}" maxlength="30" minlength="2" data-kural="dolu" data-min="2" data-max="30"><div class="small-muted mt-1">#{{c.kod}} · son: {{c.son[:16] if c.son else '-'}} · {{c.n}} kayıt</div></div>
       <button class="btn btn-outline-primary cihaz-dugme">Adı değiştir</button>
       <a class="btn btn-outline-secondary cihaz-dugme" href="{{url_for('hareketler',cihaz=c.id)}}">Ara</a>
     </form>{% else %}<div class="list-group-item text-muted">Henüz cihaz yok.</div>{% endfor %}</div></details>

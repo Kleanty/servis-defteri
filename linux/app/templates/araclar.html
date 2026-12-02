@@ -8,12 +8,12 @@
 {% else %}<h4 class="mb-3">🚗 Araçlar</h4>
 <form class="mb-3"><div class="input-group input-group-lg"><input class="form-control" name="q" value="{{q}}" placeholder="🔍 Plaka / müşteri ara" autocomplete="off" aria-label="Plaka / müşteri / marka ara"><button class="btn btn-primary px-4">Ara</button></div></form>{% endif %}
 
-<details class="card mb-4" id="ekle" {% if musteri and not kayitlar %}open{% endif %}><summary class="btn btn-outline-primary btn-lg text-start">➕ Yeni araç kaydet</summary><div class="p-3"><form method="post" action="{{url_for('arac_ekle')}}" autocomplete="off">
+<details class="card mb-4" id="ekle" {% if musteri and not kayitlar %}open{% endif %}><summary class="btn btn-outline-primary btn-lg text-start">➕ Yeni araç kaydet</summary><div class="p-3"><form method="post" action="{{url_for('arac_ekle')}}" autocomplete="off" data-dogrula>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <div class="row g-2">
     <div class="col-12 col-md-4"><select class="form-select" name="musteri_id" required><option value="">Müşteri *</option>{% for m in musteri_listesi %}<option value="{{m.id}}" {% if musteri and musteri.id==m.id %}selected{% endif %}>{{m.ad_soyad}}</option>{% endfor %}</select></div>
     <div class="col-12 col-md-3">
-      <input class="form-control fw-bold" id="plaka-alan" name="plaka" placeholder="Plaka * (35 ABC 123)" required maxlength="14" autocapitalize="characters" spellcheck="false" aria-label="Plaka * (35 ABC 123)">
+      <input class="form-control fw-bold" id="plaka-alan" name="plaka" data-kural="plaka" data-ozel="#ozel-alan" placeholder="Plaka * (35 ABC 123)" required maxlength="14" autocapitalize="characters" spellcheck="false" aria-label="Plaka * (35 ABC 123)">
       <div class="form-check mt-1"><input class="form-check-input" type="checkbox" name="ozel_plaka" value="1" id="ozel-alan"><label class="form-check-label small-muted" for="ozel-alan">Özel / yabancı plaka</label></div>
     </div>
     <div class="col-6 col-md-3">{{ marka_sec() }}</div>

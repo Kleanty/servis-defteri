@@ -25,6 +25,8 @@ Yazıcı TSPL konuşmalıdır (yalnızca ESC/POS ya da ZPL konuşan yazıcıdan 
 | `ETIKET_BASLIK` | Etikette yazan ad (en fazla 18 karakter, Türkçe harfler ASCII'ye çevrilir; ilk kelime üst satıra, kalanı alta) | `SERVIS DEFTERI` |
 | `ETIKET_X_OFFSET` | Sağa(+)/sola(−) kaydırma, nokta (8 nokta = 1 mm) | `24` (3 mm sağa) |
 | `ETIKET_Y_OFFSET` | Aşağı(+)/yukarı(−) kaydırma, nokta | `0` (eksi = yukarı, 8 nokta = 1 mm) |
+| `NUMARA_X_OFFSET` | Yalnız **Numara etiketi** için sağa(+)/sola(−) kaydırma, nokta | `-4` (0,5 mm sola) |
+| `NUMARA_Y_OFFSET` | Yalnız Numara etiketi için aşağı(+)/yukarı(−) kaydırma, nokta | `-9` (yaklaşık 1 mm yukarı) |
 | `ETIKET_YON` | `DIRECTION` 0 veya 1 (etiket ters çıkarsa değiştir) | `1` |
 | `ETIKET_GAP_MM` | Etiketler arası boşluk | `3` |
 | `ETIKET_YOGUNLUK` | Koyuluk 1–15 | `8` |

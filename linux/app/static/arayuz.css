@@ -139,3 +139,9 @@ details>summary.card-header.fw-semibold{padding:.7rem 1rem}
 .navbar .nav-et{display:none}
 @media(min-width:1500px){.navbar .nav-et{display:inline}}
 @media(max-width:1199.98px){.navbar .nav-ana{gap:.35rem!important}.navbar .nav-ana .btn{padding:.3rem .6rem;font-size:.9rem}}
+
+/* Canlı form denetimi (static/dogrula.js) */
+.dg-hata{color:#9b1c2b;font-weight:600;font-size:.92rem;margin-top:.3rem}
+.dg-not{margin-top:.4rem;text-align:center}
+.btn[disabled],button[disabled]{cursor:not-allowed}
+.dg-not{flex-basis:100%}
