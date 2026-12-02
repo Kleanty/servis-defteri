@@ -58,9 +58,9 @@ Araç gelir ──► Plaka + giriş km ──► Araç/müşteri otomatik bulun
 
 ## 3D parça: numara standı
 
-QR Çıkar sayfasındaki **Numara** sekmesiyle çıkan etiket için torpido üstü kartlık (düz) ve menteşeli 30-60-90 stand (Bambu A1 mini için hazır STL, tabla dizilimiyle) [`3d/`](3d) klasöründedir; basım ayarları ve ölçü değiştirme: [`3d/README.md`](3d/README.md).
+QR Çıkar sayfasındaki **Numara** sekmesiyle çıkan etiket için torpido üstü kartlık için üç seçenek: katlanır stand (45°), menteşeli 45° çadır ve düz kartlık (Bambu A1 mini için hazır STL) [`3d/`](3d) klasöründedir; basım ayarları ve ölçü değiştirme: [`3d/README.md`](3d/README.md).
 
-![Numara standı](3d/mentese/mentese-onizleme.png)
+![Katlanır numara standı](3d/katlanir/numara-standi-onizleme.png)
 
 ## Özellikler
 

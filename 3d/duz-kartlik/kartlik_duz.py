@@ -2,7 +2,7 @@
 """
 DÜZ KARTLIK  (Bambu Lab A1 mini için, desteksiz, tek parça)
 ===========================================================
-Köşeleri yuvarlak, düz bir plaka (66 x 48 x 3 mm). Üstünde 0,6 mm'lik etiket çukuru var;
+Köşeleri yuvarlak, düz bir plaka (66 x 48 x 2,5 mm). Üstünde 0,6 mm'lik etiket çukuru var;
 58x40 mm servis defteri etiketi buraya yapışır. Torpido üstüne yatık konur (çift taraflı bant).
 Hareketli parça yok; hiçbir yüzey havada kalmıyor → destek gerekmez.
 
@@ -41,10 +41,12 @@ PAY = _f('PAY', 4.0)
 # keskin kenar çizer). 8 üstü yüzeye göre fazla yuvarlak olur ve etiketi keser.
 KOSE_R = _f('KOSE_R', 5.0)
 
-# DUZ_K: düz kartlığın kalınlığı. 3 altı eğilir.
-DUZ_K = _f('DUZ_K', 3.0)
+# DUZ_K: düz kartlığın kalınlığı. 2.5 mm: PETG için "kafa rahat" denge (3 mm gereksiz sağlamdı, 2.4 biraz ince bulundu).
+#  - İncelirsen (2.0 altı) torpido sıcağında eğilebilir; kalınlaştırırsan (3+) sağlam ama filament boşa gider.
+#  - 0,2 mm katmanla 2.5 mm = 12,5 kat: slicer 12 ya da 13 kata yuvarlar, sorun olmaz. Tam kat isteyenler 2.4 veya 2.6 seçer.
+DUZ_K = _f('DUZ_K', 2.5)
 # CEP_DERIN / CEP_PAYI: düz kartlığın üstündeki etiket çukuru (etiket buraya yapışır, kenarı yüksek kalır)
-CEP_DERIN = _f('CEP_DERIN', 0.6)    # derinleştirirsen etiket gömülür ama kalın etiket taşar tersine; 0 = çukur yok
+CEP_DERIN = _f('CEP_DERIN', 0.5)    # derinleştirirsen etiket gömülür ama kalın etiket taşar tersine; 0 = çukur yok
 CEP_PAYI = _f('CEP_PAYI', 0.5)      # etiketten bu kadar geniş. Azaltırsan etiket zor oturur.
 
 # TABLA: Bambu A1 mini 180x180. KENAR: tabla kenarında bırakılacak güvenli pay; ARA: parçalar arası boşluk.

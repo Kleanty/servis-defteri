@@ -1,16 +1,16 @@
-# Menteşeli kartlık (30-60-90)
+# Menteşeli kartlık (45-45-90)
 
-İki plaka düz basılır, arada yerinde baskı menteşe vardır. Açınca A4 kâğıdı gibi çadır olur: etiketli uzun plaka (48 mm) tablayla 30°, kısa arka plaka (25 mm) 60°, tepede 90°.
+İki plaka düz basılır, arada yerinde baskı menteşe vardır. Açınca A4 kâğıdı gibi çadır olur: iki plaka da 48 mm, ikisi de tablayla **45°** yapar, aralarındaki (tepedeki) açı **90°**.
 
 ![Önizleme](mentese-onizleme.png)
 
 | Dosya | Ne |
 |---|---|
 | `kartlik-mentese.stl` | Basılacak parça (iki gövde tek dosyada) |
-| `tabla-mentese.stl` | 180×180 tablaya 4 adet (kenar payı 3 mm; skirt/brim kullanma) |
+| `tabla-mentese.stl` | 180×180 tablaya 2 adet (parça 107 mm uzun; kenar payı 3 mm, skirt/brim kullanma) |
 | `kartlik_mentese.py` | Üretici; her ayarın yanında "değiştirirsen ne olur" yazar. `python3 kartlik_mentese.py` |
 
-Gerekenler: `pip install numpy trimesh manifold3d shapely matplotlib`. Açıyı değiştirmek için `M_YUZ_ACI` (30 ya da 60), menteşe boşluğu için `M_BOSLUK` (0,3).
+Gerekenler: `pip install numpy trimesh manifold3d shapely matplotlib`. Açıyı değiştirmek için `M_YUZ_ACI` (45 varsayılan; 30 → arka plaka kısa/60°, 60 → arka plaka uzun/30°), menteşe boşluğu için `M_BOSLUK` (0,3).
 
 **Baskı:** olduğu gibi, destek kapalı, PETG önerilir, 0,2 mm katman. Altına silikon ped/bant koy; dönmeyi durduran kilit yok.
 

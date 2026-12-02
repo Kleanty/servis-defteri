@@ -199,7 +199,7 @@ class QrCikar(unittest.TestCase):
             self.assertEqual(EY.numara_duzenle(girdi), (["0532", "111", "22 33"], 2), girdi)
         satirlar, m = EY.numara_duzenle("+49 170 1234567")
         self.assertEqual((satirlar, m), (["+49 170", "1234567"], 1))
-        for kotu in ("", "abc", "123", "0532 111 22 3x", "1" * 16, "0532;DROP"):
+        for kotu in ("", "abc", "123", "0532 111 22 3x", "1" * 16, "0532;DROP", "1231231231231", "1234567", "05321112233 5"):
             with self.assertRaises(ValueError, msg=kotu):
                 EY.numara_duzenle(kotu)
 

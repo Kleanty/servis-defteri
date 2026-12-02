@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Katlanır numara standı — TEK PARÇA, yerinde basılan menteşe (Bambu Lab A1 mini). v2
+"""Katlanır numara standı — TEK PARÇA, yerinde basılan menteşe (Bambu Lab A1 mini). Varsayılan duruş 45°.
 - Pim kalın (Ø6) ve İKİ UÇTAN levhaya bağlı (alt ve üst kulak); ayak halkası ikisinin arasında.
 - Her şey tablaya yan yatık oturur (x ekseni yukarı), destek yok: kulakların ve halkanın altı 45° pahlı.
 - Etiket yeri çukur (cep), çerçeve değil.
@@ -10,23 +10,27 @@ from trimesh import transformations as tf
 from trimesh.creation import cylinder
 M = 'manifold'
 
-ETIKET_G, ETIKET_Y = 58.0, 40.0
-PAY_YAN, PAY_ALT = 4.0, 3.0
-EGIM = float(os.environ.get('EGIM', 65.0))   # levhanın yerle açısı (90 = dik; 65 = 25° geri yaslı, yukarı bakar)
-TABAN_D = 38.0
-LEVHA_K = 2.8               # ön levha kalınlığı
-CEP_PAYI, CEP_DERIN = 0.5, 0.6     # etiket cebi: etiketten 0.5 geniş, 0.6 derin çukur
-PIM_R = float(os.environ.get('PIM_R', 3.5))   # pim yarıçapı (Ø7)
-CLR = float(os.environ.get('CLR', 0.35))      # pim-delik radyal boşluğu
-HALKA_R = PIM_R + 2.5       # ayak halkası dış yarıçapı (duvar 2.15)
-BOS = 0.4                   # eksen yönü boşluğu
-EAR_ALT, EAR_UST = 8.0, 10.0 # alt / üst kulak kalınlığı (x)
-KOL_K = 6.0
-DA = 8.0                    # eksenin levha arkasından uzaklığı
-KUYRUK = float(os.environ.get('KUYRUK', 10.0))
-DURDUR_BOS = 0.15
-TC = float(os.environ.get('TC', 14.0))
-CH = 9.0                    # üst kulak pahı (45°)
+# ===================== AYARLAR (mm, derece). Her satırın sonunda "değiştirirsen ne olur" yazar =====================
+# Ortam değişkeni olanlar komut satırından da verilebilir:  EGIM=60 python3 numara_standi.py
+ETIKET_G, ETIKET_Y = 58.0, 40.0   # etiket boyu. Başka etiket kullanırsan bunları değiştir, levha otomatik büyür/küçülür
+PAY_YAN, PAY_ALT = 4.0, 3.0       # etiketin yanında / altında kalan çerçeve payı. Artarsa levha büyür; 2 altı kenar incelir
+EGIM = float(os.environ.get('EGIM', 45.0))   # levhanın yerle açısı (90 = dik, 45 = yarı yatık). Küçültürsen daha yatık, daha çok yukarı
+                                             # bakar ve daha sağlam durur; büyütürsen sürücüye daha dik bakar ama devrilmeye yatkın olur.
+                                             # DEĞİŞTİRİNCE çıktıdaki "çarpışma" satırına bak: +2 civarında çarpışma başlamalı (durdurucu), 0 ve altı 0.0 olmalı.
+TABAN_D = 38.0              # ayağın tabladaki ucunun levha önünden uzaklığı. Artarsa stand daha geniş/stabil ama ayak uzar; azalırsa devrilir
+LEVHA_K = 2.8               # ön levha kalınlığı. 2.4 altı esner; 3.5 üstü gereksiz filament
+CEP_PAYI, CEP_DERIN = 0.5, 0.6     # etiket cebi: etiketten 0.5 geniş, 0.6 derin. Pay azalırsa etiket zor oturur; derinlik artarsa etiket gömülür
+PIM_R = float(os.environ.get('PIM_R', 3.5))   # pim yarıçapı (Ø7). Artarsa menteşe sağlamlaşır ama halka duvarı incelir; 3 altında yük altında kırılabilir
+CLR = float(os.environ.get('CLR', 0.35))      # pim-delik boşluğu. Menteşe sıkıysa 0.40-0.45; gevşekse 0.30. 0.25 altı kaynayıp kilitlenir
+HALKA_R = PIM_R + 2.5       # ayak halkası dış yarıçapı (duvar 2.15). Artarsa ayak yekpare sağlam olur ama rampa uzar
+BOS = 0.4                   # eksen yönü boşluk (halka ile kulak arası). 0.3 altı kaynar, 0.6 üstü ayak kayıp gezer
+EAR_ALT, EAR_UST = 8.0, 10.0 # alt / üst kulak kalınlığı (x ekseni). İncelirse pim bağlantısı zayıflar
+KOL_K = 6.0                 # ayak kolunun genişliği (yan yan). Artarsa ayak sağlam, filament artar
+DA = 8.0                    # menteşe ekseninin levha arkasından uzaklığı. Artarsa ayak levhadan uzak açılır (daha geniş duruş)
+KUYRUK = float(os.environ.get('KUYRUK', 10.0))   # ayağın menteşe ardındaki kuyruk uzunluğu = DURDURUCU. Artarsa ayak erken durur (daha az açılır)
+DURDUR_BOS = 0.15           # durdurucu boşluğu. Artarsa ayak biraz fazla açılır
+TC = float(os.environ.get('TC', 14.0))   # ayak panelinin menteşeden itibaren başlangıcı. Küçültürsen ayak paneli menteşeye değer ve açılma kısıtlanır
+CH = 9.0                    # üst kulak pahı (45°). Küçültürsen kulağın altı yatay kalır ve slicer destek atar
 
 W = ETIKET_G + 2 * PAY_YAN; LF = ETIKET_Y + 2 * PAY_ALT
 th = math.radians(EGIM); c, s_ = math.cos(th), math.sin(th)

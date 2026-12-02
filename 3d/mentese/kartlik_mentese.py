@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
-MENTEŞELİ KARTLIK  (Bambu Lab A1 mini için, tek seferde, yerinde baskı menteşe)
+MENTEŞELİ KARTLIK 45°  (Bambu Lab A1 mini için, tek seferde, yerinde baskı menteşe)
 ===============================================================================
 İki plaka düz basılır, arada menteşe vardır. Açınca A4 kâğıdı gibi "çadır" olur:
-etiketli uzun plaka (48 mm) tablayla 30°, kısa arka plaka (25 mm) 60° yapar, tepede 90° olur.
+iki plaka da 48 mm; ikisi de tablayla 45° yapar, aralarındaki (tepedeki) açı 90° olur.
 Plakalar silikon ped/bantla durur; döndürmeyi durduran kilit yoktur.
 
 KULLANIM
   python3 kartlik_mentese.py              → kartlik-mentese.stl ve tabla-mentese.stl yazılır
-  M_YUZ_ACI=60 python3 kartlik_mentese.py → etiketli plaka 60°, arka plaka uzun/30° olur
+  M_YUZ_ACI=30 python3 kartlik_mentese.py → etiketli plaka 30°, arka plaka kısa/60° olur
 
 AYARLAR: menteşe ayarları (M_...) 'MENTEŞELİ KARTLIK' bölümünün başındadır; her birinin yanında
 "değiştirirsen ne olur" yazar. Menteşe boşluğu M_BOSLUK en kritik değerdir:
@@ -182,16 +182,16 @@ def rapor(ad, m, kontrol=True):
     print(f"{ad}: {ws} boyut={np.round(bb[1] - bb[0], 1)} mm hacim={m.volume / 1000:.1f} cm³{ek}")
 
 
-# ------------------------------------------------------------------ 2) MENTEŞELİ KARTLIK (30-60-90)
+# ------------------------------------------------------------------ 2) MENTEŞELİ KARTLIK (45-45-90)
 # Düz basılan iki plaka + aralarında yerinde baskı (print-in-place) menteşe. Açınca A4 kağıdı gibi
-# "çadır" olarak durur: tepede 90°, ön (etiket) plakası tablayla 30°, arka kısa plaka 60° yapar.
+# "çadır" olarak durur: tepede 90°, iki plaka da tablayla 45° yapar (M_YUZ_ACI ile değişir).
 # Menteşe ekseni yataydır ve pin kendi katmanlarına paralel basılır (eski dik pimden çok daha sağlam).
 M_R = _f('M_R', 5.0)            # mafsal (boğum) yarıçapı. Küçültürsen pin/boşluk için duvar incelir; büyütürsen menteşe şişer.
 M_PIN = _f('M_PIN', 2.0)        # pim yarıçapı (Ø4). İncelirse kırılır; kalınlaşırsa boğum duvarı incelir (M_R'yi de büyüt).
 M_BOSLUK = _f('M_BOSLUK', 0.3)  # pim-yuva ve parçalar arası boşluk. Azaltırsan menteşe kaynayıp kilitlenir; çoğaltırsan gevşer, sallanır.
 M_ARA = _f('M_ARA', 0.5)        # boğumlar arası yan boşluk (eksen yönünde). Çok daralırsa boğumlar yapışır.
 M_ADET = int(_f('M_ADET', 5))   # boğum sayısı (tek sayı olmalı: uçlar pim ucuna kaynaklı). Artarsa daha sağlam ama daha çok boşluk gerekir.
-M_YUZ_ACI = _f('M_YUZ_ACI', 30.0)  # etiketli (uzun) plakanın tablayla açısı. 30 → arka plaka kısa/60°; 60 → arka plaka uzun/30°.
+M_YUZ_ACI = _f('M_YUZ_ACI', 45.0)  # etiketli plakanın tablayla açısı. 45 → iki plaka eşit boy, tepede 90° (varsayılan); 30 → arka plaka kısa/60°; 60 → arka plaka uzun/30°.
 M_PLAKA_K = _f('M_PLAKA_K', 3.0)   # plaka kalınlığı
 
 

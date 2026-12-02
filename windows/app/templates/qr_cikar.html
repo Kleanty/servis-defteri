@@ -114,12 +114,21 @@
   if(location.hash==='#numara')sekme(true);
   // --- numara etiketi (kayıt yok)
   var ng=$('#no-giris'),nz=$('#no-onz'),nh=$('#no-hata'),nb=$('#no-bas'),ns=$('#no-sonuc'),nsay=$('#no-sayi'),nadet=1,nzam=null,nyaz=false;
-  function nGecerli(){var v=ng.value.trim();return /^[0-9+() \-]+$/.test(v)&&v.replace(/\D/g,'').length>=7&&v.replace(/\D/g,'').length<=15}
+  // Kural sunucudaki etiket_yazici.numara_duzenle ile aynı: TR numarası tam 11 hane; yabancı numara '+' (veya 00) ile başlar, 8-15 hane.
+  function nHata(v){
+    if(!v)return '';
+    if(!/^[0-9+() \-]+$/.test(v))return 'Numara yalnızca rakam, boşluk, +, ( ) ve - içerebilir.';
+    var r=v.replace(/\D/g,''),yab=/^(\+|00)/.test(v);
+    if(r.length===12&&r.indexOf('90')===0)r='0'+r.slice(2); else if(r.length===10&&r[0]==='5')r='0'+r;
+    if((r.length===11&&r[0]==='0')||(yab&&r.length>=8&&r.length<=15))return '';
+    return 'Numara geçersiz: '+r.length+' hane girdin. 11 haneli numara yaz (örn. 0532 111 22 33); yabancı numara + ile başlamalı.';
+  }
+  function nGecerli(){var v=ng.value.trim();return !!v&&!nHata(v)}
   function nGuncelle(){
     ns.className='qc-sonuc'; clearTimeout(nzam);
     var v=ng.value.trim(),bos=!v,gec=nGecerli();
-    nb.disabled=!gec; nh.hidden=bos||/^[0-9+() \-]+$/.test(v);
-    nh.textContent='Numara yalnızca rakam, boşluk, +, ( ) ve - içerebilir.';
+    nb.disabled=!gec; var hm=nHata(v); nh.hidden=bos||!hm;
+    nh.textContent='⛔ '+hm; nh.className='dg-hata mb-2';
     if(!gec){nz.hidden=true;return}
     nzam=setTimeout(function(){nz.src='{{url_for("qr_cikar_numara_onizleme")}}?n='+encodeURIComponent(v);nz.hidden=false},350);
   }

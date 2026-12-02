@@ -5,7 +5,7 @@ QR Çıkar sayfasındaki **Numara** sekmesinden çıkan 58×40 mm etiketi aracı
 | Klasör | Ne |
 |---|---|
 | [`duz-kartlik/`](duz-kartlik) | Düz, köşeleri yuvarlak plaka. En basiti, desteksiz |
-| [`mentese/`](mentese) | Menteşeli 30-60-90 çadır (yerinde baskı menteşe) |
-| [`katlanir/`](katlanir) | Katlanır menteşeli stand (ilk tasarım; Bambu A1 mini'de menteşe çevresine destek attığı için sorunlu) |
+| [`mentese/`](mentese) | Menteşeli 45-45-90 çadır (iki plaka da tablayla 45°, tepede 90°; yerinde baskı menteşe) |
+| [`katlanir/`](katlanir) | **Katlanır stand**: levha yerle 45° yapar, ayağı katlanınca düz plaka olur. Tek parça, yerinde baskı menteşe |
 
-Hiçbiri gerçek yazıcıda sınanmadı; ayrıntılar klasörlerdeki README'lerde.
+Üç seçenek de eşit; hiçbiri gerçek yazıcıda sınanmadı; ayrıntılar klasörlerdeki README'lerde.

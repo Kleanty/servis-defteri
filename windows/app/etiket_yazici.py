@@ -416,13 +416,15 @@ def etiket_bas(plaka, url, adet=1):
 # ----------------------------------------------------------------- yalnız telefon numarası etiketi (QR yok; araç torpidosuna konan hediye parça için)
 def numara_duzenle(ham):
     """Numarayı etikette okunur satırlara böler. (satırlar, çarpan) döner; geçersizse ValueError.
-    Türkiye cep/sabit numarası (0532 111 22 33 / +90 532... / 532...) 3 satır, 2 kat büyük yazılır; diğerleri olduğu gibi, 1 kat."""
+    Türkiye numarası tam 11 hane olmalı (0532 111 22 33 / +90 532... / 532...): 3 satır, 2 kat büyük. Yabancı numara '+' ile başlamalı (8-15 hane), olduğu gibi 1 kat. Başka her şey (13 haneli rastgele sayı, 7 haneli kısa numara) reddedilir."""
     ham = ' '.join(str(ham or '').split())
     if not re.fullmatch(r'[0-9+() \-]{1,24}', ham): raise ValueError('Numara yalnızca rakam, boşluk, +, ( ) ve - içerebilir.')
     r = re.sub(r'\D', '', ham)
-    if not 7 <= len(r) <= 15: raise ValueError('Numara 7 ile 15 rakam arasında olmalı.')
+    yabanci = ham.startswith('+') or ham.startswith('00')        # yabancı numara yalnız + (veya 00) ile başlarsa kabul
     if len(r) == 12 and r.startswith('90'): r = '0' + r[2:]
     elif len(r) == 10 and r[0] == '5': r = '0' + r
+    if not (len(r) == 11 and r[0] == '0') and not (yabanci and 8 <= len(r) <= 15):
+        raise ValueError(f'Numara geçersiz: {len(r)} hane girdin. 11 haneli numara yaz (örn. 0532 111 22 33); yabancı numara + ile başlamalı.')
     if len(r) == 11 and r[0] == '0': return [r[:4], r[4:7], r[7:9] + ' ' + r[9:]], 2
     satirlar, su = [], ''
     for k in re.sub(r'[^0-9+() \-]', '', ham).split(' '):
