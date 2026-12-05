@@ -192,6 +192,10 @@ try {
     }
   }
 
+  # ---- Surekli guncel kalma (E/H): GitHub'dan gece guncelleme. Daha once karar verildiyse (.env'de GUNCELLEME_DEPO satiri) sorulmaz.
+  & $vpy (Join-Path $Hedef 'scripts\guncelle.py') --soru
+  $global:LASTEXITCODE = 0
+
   # ---- 4) Otomatik baslatma
   Adim '4/8 Bilgisayar acilinca otomatik baslatma ayarlaniyor'
   & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Hedef 'install\otomatik-baslat.ps1') -Kok $Hedef

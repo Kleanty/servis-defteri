@@ -74,6 +74,9 @@ def yukle(kaynak, kok=KOK):
     try:
         if os.path.exists(db):
             eski = os.path.join(kok, 'data', 'servis_ONCEKI_%s.db' % time.strftime('%Y%m%d_%H%M%S'))
+            i = 1                                       # aynı saniyede ikinci geri yükleme eskisinin üstüne yazmasın
+            while os.path.exists(eski):
+                i += 1; eski = os.path.join(kok, 'data', 'servis_ONCEKI_%s_%d.db' % (time.strftime('%Y%m%d_%H%M%S'), i))
             os.replace(db, eski)
         for ek in ('-wal', '-shm'):
             try: os.remove(db + ek)

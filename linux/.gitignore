@@ -10,6 +10,8 @@ ILK_SIFRE.txt
 install/servis-defteri.service
 install/servis-defteri-yedek.service
 install/servis-defteri-yedek.timer
+install/servis-defteri-guncelle.service
+install/servis-defteri-guncelle.timer
 install/servis-defteri-usb.service
 
 # Python / ortam

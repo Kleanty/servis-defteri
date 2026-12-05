@@ -1,6 +1,7 @@
 # Yonetici olarak calisir (kur.ps1 cagirir). Iki Windows gorevi olusturur:
 #   ServisDefteri        : bilgisayar acilinca (kimse oturum acmasa bile) uygulamayi baslatir, cokerse yeniden dener, sure siniri YOK
 #   ServisDefteri-Yedek  : her gece 02:00'de yedek alir (bilgisayar kapaliysa acilinca alir)
+#   ServisDefteri-Guncelle : her gece 03:30'da GitHub'da yeni surum var mi diye bakar (GUNCELLEME_DEPO ayarliysa)
 #   ServisDefteri-YedekKontrol : 15 dakikada bir USB / Google Drive yedeginin gerekip gerekmedigine bakar
 param([string]$Kok)
 $ErrorActionPreference = 'Stop'
@@ -24,6 +25,11 @@ $tet = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (N
 $ayar3 = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Hours 1) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
 $eylem3 = New-ScheduledTaskAction -Execute $pyc -Argument ('"' + (Join-Path $Kok 'scripts\yedek.py') + '" --duzenli') -WorkingDirectory $Kok
 Register-ScheduledTask -TaskName 'ServisDefteri-YedekKontrol' -Action $eylem3 -Trigger $tet -Principal $sistem -Settings $ayar3 -Force | Out-Null
+
+# Gece 03:30: yeni surum var mi diye bakar (.env'de GUNCELLEME_DEPO bos ise hicbir sey yapmaz). SYSTEM olarak calisir: uygulamayi durdurup baslatabilsin.
+$ayar4 = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Hours 1) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
+$eylem4 = New-ScheduledTaskAction -Execute $pyc -Argument ('"' + (Join-Path $Kok 'scripts\guncelle.py') + '" --otomatik') -WorkingDirectory $Kok
+Register-ScheduledTask -TaskName 'ServisDefteri-Guncelle' -Action $eylem4 -Trigger (New-ScheduledTaskTrigger -Daily -At '03:30') -Principal $sistem -Settings $ayar4 -Force | Out-Null
 
 try { Stop-ScheduledTask -TaskName 'ServisDefteri' -ErrorAction SilentlyContinue } catch {}
 Start-Sleep -Seconds 1

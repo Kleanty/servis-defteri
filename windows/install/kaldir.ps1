@@ -38,7 +38,7 @@ if (Test-Path $envDosya) {
 
 # ---- 1) Gorevler ve calisan uygulama
 Adim '1/5 Otomatik baslatma ve yedek gorevleri kaldiriliyor'
-foreach ($ad in 'ServisDefteri', 'ServisDefteri-Yedek', 'ServisDefteri-YedekKontrol') {
+foreach ($ad in 'ServisDefteri', 'ServisDefteri-Yedek', 'ServisDefteri-YedekKontrol', 'ServisDefteri-Guncelle') {
   $g = Get-ScheduledTask -TaskName $ad -ErrorAction SilentlyContinue
   if ($g) {
     try { Stop-ScheduledTask -TaskName $ad -ErrorAction SilentlyContinue } catch {}

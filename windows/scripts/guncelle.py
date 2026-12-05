@@ -1,0 +1,482 @@
+#!/usr/bin/env python3
+"""Servis Defteri otomatik güncelleme (GitHub Releases'ten). Windows ve Linux/Raspberry Pi'da aynı dosya.
+
+Her dükkanın KENDİ verisi (data/ klasörü, .env) güncellemede ASLA ezilmez; yalnızca program dosyaları yenilenir.
+Dükkana özel her şey .env ve data/ içindedir; dükkan başına ayrı kod kopyası tutulmaz.
+
+Kullanım:
+  guncelle.py                 yalnızca bakar: yeni sürüm var mı? (hiçbir şeyi değiştirmez)
+  guncelle.py --uygula        yeni sürüm varsa kurar (yedek -> kopyala -> yeniden başlat -> sağlık kontrolü; olmazsa otomatik geri alır)
+  guncelle.py --otomatik      zamanlayıcının kullandığı mod: .env'de GUNCELLEME_OTOMATIK=1 ise --uygula, değilse yalnızca bakar
+  guncelle.py --geri-al       son güncellemeyi elle geri alır (program dosyaları; veri için bkz. ekrandaki not)
+  guncelle.py --durum         son kontrol/güncelleme sonucunu gösterir
+  guncelle.py --ac / --kapat  "sürekli güncel kalsın" ayarını .env'e yazar (açık/kapalı)
+  guncelle.py --soru          kurulumda sorar (E/h); .env'de bu ayar daha önce yazılmışsa sormaz. --evet: sormadan açar
+
+.env ayarları:
+  GUNCELLEME_DEPO=sahip/depo  (ör. ahmettaner/servis-defteri). Boşsa güncelleme KAPALI.
+  GUNCELLEME_OTOMATIK=1       (varsayılan 1) 0 ise zamanlayıcı yalnızca kontrol eder, kurmaz.
+  GUNCELLEME_SURUM=1.2.0      (isteğe bağlı) bu dükkanı belirli bir sürümde SABİTLER; boşsa her zaman en yeni sürüm.
+"""
+import json, os, re, shutil, sqlite3, subprocess, sys, tempfile, time, urllib.error, urllib.request, zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _ortam import KOK, env_yukle, env_yaz, env_oku, utf8_cikti
+
+PAKET = 'windows' if os.name == 'nt' else 'linux'            # zip içinde hangi alt klasör bu makineye uygun
+API_TABAN = os.environ.get('GUNCELLEME_API_TABAN', 'https://api.github.com')   # yalnızca testte değiştirilir
+VARSAYILAN_DEPO = 'Kleanty/servis-defteri'                      # kurulumda "sürekli güncel kalsın" denince yazılan depo
+DOKUNMA = {'data', 'venv', '.git', '.env'}                   # kök seviyesinde asla yazılmayan/silinmeyen öğeler
+MAX_ZIP = 120 * 1024 * 1024                                  # indirilecek zip için üst sınır (bozuk/kötü niyetli dosyaya karşı)
+GUNCELLEME_DIZIN = os.path.join(KOK, 'data', 'guncelleme')
+DURUM_DOSYA = os.path.join(GUNCELLEME_DIZIN, 'durum.json')
+SON_DOSYA = os.path.join(GUNCELLEME_DIZIN, 'son_guncelleme.json')
+LOG_DOSYA = os.path.join(GUNCELLEME_DIZIN, 'guncelleme.log')
+KILIT = os.path.join(GUNCELLEME_DIZIN, 'kilit')
+
+
+class GuncellemeHata(Exception):
+    pass
+
+
+def log(mesaj):
+    satir = '%s  %s' % (time.strftime('%Y-%m-%d %H:%M:%S'), mesaj)
+    print(satir, flush=True)
+    try:
+        os.makedirs(GUNCELLEME_DIZIN, exist_ok=True)
+        if os.path.exists(LOG_DOSYA) and os.path.getsize(LOG_DOSYA) > 500_000: os.replace(LOG_DOSYA, LOG_DOSYA + '.eski')
+        with open(LOG_DOSYA, 'a', encoding='utf-8') as f: f.write(satir + '\n')
+    except OSError:
+        pass
+
+
+def durum_yaz(**kw):
+    """Son sonucu data/guncelleme/durum.json'a yazar (panel ve --durum buradan okur)."""
+    try:
+        os.makedirs(GUNCELLEME_DIZIN, exist_ok=True)
+        d = {}
+        try:
+            with open(DURUM_DOSYA, encoding='utf-8') as f: d = json.load(f)
+        except (OSError, ValueError):
+            pass
+        d.update(kw); d['zaman'] = time.strftime('%Y-%m-%d %H:%M:%S')
+        gecici = DURUM_DOSYA + '.tmp'
+        with open(gecici, 'w', encoding='utf-8') as f: json.dump(d, f, ensure_ascii=False, indent=1)
+        os.replace(gecici, DURUM_DOSYA)
+    except OSError:
+        pass
+
+
+# ---------- sürüm ----------
+def yerel_surum():
+    try:
+        with open(os.path.join(KOK, 'VERSION'), encoding='utf-8-sig') as f: return f.read().strip() or '0.0.0'
+    except OSError:
+        return '0.0.0'
+
+
+def surum_tuple(s):
+    """'v1.2.3' / '1.2.3' -> (1,2,3). Geçersizse GuncellemeHata."""
+    m = re.fullmatch(r'v?(\d+)\.(\d+)\.(\d+)', (s or '').strip())
+    if not m: raise GuncellemeHata('Sürüm numarası anlaşılamadı: %r (beklenen biçim 1.2.3)' % s)
+    return tuple(int(x) for x in m.groups())
+
+
+# ---------- ağ ----------
+def _url_ac(url, limit):
+    # Yalnızca GitHub'a (ya da testte yerel sunucuya) gidilir
+    if not (url.startswith('https://') or url.startswith(API_TABAN)): raise GuncellemeHata('Güvenli olmayan adres reddedildi: ' + url)
+    istek = urllib.request.Request(url, headers={'User-Agent': 'servis-defteri-guncelle', 'Accept': 'application/vnd.github+json'})
+    try:
+        yanit = urllib.request.urlopen(istek, timeout=30)
+    except urllib.error.HTTPError as e:
+        raise GuncellemeHata('GitHub %s döndü (%s). Depo adı doğru ve herkese açık mı? Sürüm yayınlanmış mı?' % (e.code, url))
+    except (urllib.error.URLError, OSError) as e:
+        raise GuncellemeHata('İnternete/GitHub\'a ulaşılamadı: %s' % e)
+    veri = yanit.read(limit + 1)
+    if len(veri) > limit: raise GuncellemeHata('İndirilen dosya beklenenden büyük, iptal edildi.')
+    return veri
+
+
+def hedef_surum(depo, sabit):
+    """GitHub'dan hedef sürümü bulur. sabit doluysa o sürüm, değilse en yeni yayın."""
+    if not re.fullmatch(r'[\w.-]+/[\w.-]+', depo or ''): raise GuncellemeHata('GUNCELLEME_DEPO "sahip/depo" biçiminde olmalı (şu an: %r)' % depo)
+    yol = '/repos/%s/releases/tags/v%s' % (depo, sabit.lstrip('v')) if sabit else '/repos/%s/releases/latest' % depo
+    j = json.loads(_url_ac(API_TABAN + yol, 2_000_000).decode('utf-8'))
+    etiket = j.get('tag_name') or ''
+    surum_tuple(etiket)
+    if j.get('draft') or j.get('prerelease'): raise GuncellemeHata('%s taslak/ön sürüm, kurulmaz.' % etiket)
+    if not j.get('zipball_url'): raise GuncellemeHata('Yayında indirilebilir kod yok.')
+    return etiket.lstrip('v'), j['zipball_url']
+
+
+# ---------- dosya işleri ----------
+def _atla(rel):
+    """Kök seviyesindeki korunan öğeleri ve __pycache__'i atlar."""
+    parca = rel.replace('\\', '/').split('/')
+    return parca[0] in DOKUNMA or '__pycache__' in parca
+
+
+def satir_sonu_duzelt(klasor):
+    """GitHub'dan inen dosyalarda satır sonu bozulmuş olabilir (Windows'ta commit'lenince LF'e çevrilir).
+    .bat/.ps1 Windows'ta CRLF ister; .sh/servis/.service Linux'ta LF ister (CRLF "bad interpreter" hatası verir)."""
+    for yol, _, adlar in os.walk(klasor):
+        for a in adlar:
+            ad = a.lower(); crlf = ad.endswith(('.bat', '.ps1')); lf = ad.endswith(('.sh', '.example', '.rules')) or ad == 'servis'
+            if not (crlf or lf): continue
+            p = os.path.join(yol, a)
+            with open(p, 'rb') as f: v = f.read()
+            if b'\0' in v: continue
+            yeni = v.replace(b'\r\n', b'\n')
+            if crlf: yeni = yeni.replace(b'\n', b'\r\n')
+            if yeni != v:
+                with open(p, 'wb') as f: f.write(yeni)
+
+
+def zip_ac(zip_yol, hedef_klasor):
+    """Zip'i güvenli açar (klasör dışına yazmayı engeller); Linux'ta çalıştırma izinlerini korur. Üst klasör adını döndürür."""
+    kok_abs = os.path.abspath(hedef_klasor)
+    with zipfile.ZipFile(zip_yol) as z:
+        for bilgi in z.infolist():
+            hedef = os.path.abspath(os.path.join(hedef_klasor, bilgi.filename))
+            if hedef != kok_abs and not hedef.startswith(kok_abs + os.sep): raise GuncellemeHata('Zip içinde güvenli olmayan yol: ' + bilgi.filename)
+            if bilgi.is_dir(): os.makedirs(hedef, exist_ok=True); continue
+            os.makedirs(os.path.dirname(hedef), exist_ok=True)
+            with z.open(bilgi) as k, open(hedef, 'wb') as h: shutil.copyfileobj(k, h)
+            mod = (bilgi.external_attr >> 16) & 0o777
+            if mod and os.name != 'nt':
+                try: os.chmod(hedef, mod)
+                except OSError: pass
+    satir_sonu_duzelt(hedef_klasor)
+    alt = [d for d in os.listdir(hedef_klasor) if os.path.isdir(os.path.join(hedef_klasor, d))]
+    if len(alt) != 1: raise GuncellemeHata('Zip yapısı beklenenden farklı.')
+    return os.path.join(hedef_klasor, alt[0])
+
+
+def dosyalar(kok):
+    for yol, dizinler, adlar in os.walk(kok):
+        rel = os.path.relpath(yol, kok)
+        if rel != '.' and _atla(rel): dizinler[:] = []; continue
+        if rel == '.': dizinler[:] = [d for d in dizinler if d not in DOKUNMA and d != '__pycache__']
+        for a in adlar:
+            r = a if rel == '.' else os.path.join(rel, a)
+            if not _atla(r): yield r
+
+
+def kod_yedegi(zip_yol):
+    """Şu anki program dosyalarını (data/venv/.env hariç) zip'e alır."""
+    with zipfile.ZipFile(zip_yol, 'w', zipfile.ZIP_DEFLATED) as z:
+        for r in dosyalar(KOK): z.write(os.path.join(KOK, r), r.replace('\\', '/'))
+
+
+def db_yolu(): return os.path.join(KOK, 'data', 'servis.db')
+
+
+def user_version():
+    if not os.path.exists(db_yolu()): return None
+    try:
+        c = sqlite3.connect(db_yolu(), timeout=10)
+        try: return c.execute('PRAGMA user_version').fetchone()[0]
+        finally: c.close()
+    except sqlite3.Error:
+        return None
+
+
+def db_yedegi(hedef):
+    """Çalışan veritabanının tutarlı kopyasını alır (sqlite backup API; WAL'a karşı güvenli)."""
+    if not os.path.exists(db_yolu()): return False
+    kaynak = sqlite3.connect(db_yolu(), timeout=30); h = sqlite3.connect(hedef)
+    try: kaynak.backup(h)
+    finally: h.close(); kaynak.close()
+    k = sqlite3.connect(hedef)
+    try: ok = k.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
+    finally: k.close()
+    if not ok: raise GuncellemeHata('Veritabanı yedeği doğrulanamadı; güncelleme başlatılmadı.')
+    return True
+
+
+def kopyala(yeni_kok):
+    """Yeni dosyaları yerine koyar. Daha önce olmayan dosyaların listesini döndürür (geri almada silinir)."""
+    eklenen = []
+    st = os.stat(KOK); chown = os.name != 'nt' and hasattr(os, 'geteuid') and os.geteuid() == 0
+    for r in dosyalar(yeni_kok):
+        kay = os.path.join(yeni_kok, r); hed = os.path.join(KOK, r)
+        os.makedirs(os.path.dirname(hed), exist_ok=True)
+        if not os.path.exists(hed): eklenen.append(r.replace('\\', '/'))
+        gecici = hed + '.yeni'
+        shutil.copy2(kay, gecici); os.replace(gecici, hed)
+        if chown:
+            try: os.chown(hed, st.st_uid, st.st_gid)
+            except OSError: pass
+    return eklenen
+
+
+def kodu_geri_yukle(zip_yol, eklenen):
+    with zipfile.ZipFile(zip_yol) as z:
+        for bilgi in z.infolist():
+            hed = os.path.join(KOK, bilgi.filename)
+            os.makedirs(os.path.dirname(hed), exist_ok=True)
+            with z.open(bilgi) as k, open(hed + '.geri', 'wb') as h: shutil.copyfileobj(k, h)
+            mod = (bilgi.external_attr >> 16) & 0o777
+            if mod and os.name != 'nt':
+                try: os.chmod(hed + '.geri', mod)
+                except OSError: pass
+            os.replace(hed + '.geri', hed)
+    for r in eklenen:                                         # güncellemenin eklediği yeni dosyalar kaldırılır
+        try: os.remove(os.path.join(KOK, r))
+        except OSError: pass
+
+
+def pip_gerekli_mi(yeni_kok):
+    def oku(p):
+        try:
+            with open(p, 'rb') as f: return f.read().replace(b'\r\n', b'\n').strip()
+        except OSError: return b''
+    return oku(os.path.join(KOK, 'requirements.txt')) != oku(os.path.join(yeni_kok, 'requirements.txt'))
+
+
+def venv_python():
+    p = os.path.join(KOK, 'venv', 'Scripts' if os.name == 'nt' else 'bin', 'python.exe' if os.name == 'nt' else 'python')
+    return p if os.path.exists(p) else sys.executable
+
+
+def pip_kur():
+    cmd = [venv_python(), '-m', 'pip', 'install', '--disable-pip-version-check', '-r', os.path.join(KOK, 'requirements.txt')]
+    if os.path.exists(os.path.join(KOK, 'constraints.txt')): cmd += ['-c', os.path.join(KOK, 'constraints.txt')]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
+    if r.returncode != 0: raise GuncellemeHata('Gerekli paketler kurulamadı: ' + (r.stderr or r.stdout)[-400:])
+
+
+# ---------- servis (yeniden başlatma) ----------
+def _linux_servis_var():
+    try: return subprocess.run(['systemctl', 'cat', 'servis-defteri'], capture_output=True, timeout=20).returncode == 0
+    except (OSError, subprocess.SubprocessError): return False
+
+
+def servis_var():
+    if os.name == 'nt': return True
+    return _linux_servis_var()
+
+
+def durdur():
+    if os.name == 'nt':
+        subprocess.run(['powershell', '-NoProfile', '-Command', "Stop-ScheduledTask -TaskName 'ServisDefteri' -ErrorAction SilentlyContinue"], capture_output=True, timeout=60)
+        time.sleep(3)
+    elif _linux_servis_var():
+        subprocess.run(['systemctl', 'stop', 'servis-defteri'], capture_output=True, timeout=60)
+
+
+def baslat():
+    if os.name == 'nt':
+        r = subprocess.run(['powershell', '-NoProfile', '-Command', "Start-ScheduledTask -TaskName 'ServisDefteri'"], capture_output=True, timeout=60)
+        if r.returncode != 0: raise GuncellemeHata('Windows görevi başlatılamadı (ServisDefteri).')
+    elif _linux_servis_var():
+        r = subprocess.run(['systemctl', 'start', 'servis-defteri'], capture_output=True, timeout=60)
+        if r.returncode != 0: raise GuncellemeHata('systemd servisi başlatılamadı.')
+
+
+def saglik_bekle(saniye=90):
+    """Yeni sürüm /saglik adresine 200 dönene kadar bekler."""
+    port = (os.environ.get('DINLE_PORT') or '5000').strip()
+    url = 'http://127.0.0.1:%s/saglik' % port
+    bitis = time.time() + saniye
+    while time.time() < bitis:
+        try:
+            with urllib.request.urlopen(url, timeout=5) as y:
+                if y.status == 200: return True
+        except (urllib.error.URLError, OSError): pass
+        time.sleep(2)
+    return False
+
+
+# ---------- ana akış ----------
+class Kilit:
+    def __enter__(self):
+        os.makedirs(GUNCELLEME_DIZIN, exist_ok=True)
+        try:
+            if os.path.exists(KILIT) and time.time() - os.path.getmtime(KILIT) > 3600: os.remove(KILIT)   # eski/artık kilit
+            self.fd = os.open(KILIT, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            raise GuncellemeHata('Başka bir güncelleme çalışıyor (ya da yarım kalmış). Bir saat sonra tekrar dene.')
+        return self
+
+    def __exit__(self, *a):
+        try: os.close(self.fd); os.remove(KILIT)
+        except OSError: pass
+
+
+def kontrol():
+    """(yerel, hedef, zip_url, yeni_var_mi). Depo ayarlı değilse None."""
+    depo = (os.environ.get('GUNCELLEME_DEPO') or '').strip()
+    if not depo: return None
+    sabit = (os.environ.get('GUNCELLEME_SURUM') or '').strip()
+    hedef, zip_url = hedef_surum(depo, sabit)
+    yerel = yerel_surum()
+    yeni = surum_tuple(hedef) > surum_tuple(yerel)
+    if sabit and surum_tuple(hedef) < surum_tuple(yerel):
+        raise GuncellemeHata('GUNCELLEME_SURUM=%s, kurulu sürümden (%s) eski. Eski sürüme otomatik dönülmez (veritabanı şeması ileri gitmiş olabilir).' % (hedef, yerel))
+    return yerel, hedef, zip_url, yeni
+
+
+def uygula(yerel, hedef, zip_url):
+    with Kilit():
+        os.makedirs(GUNCELLEME_DIZIN, exist_ok=True)
+        zaman = time.strftime('%Y%m%d_%H%M%S')
+        tmp = tempfile.mkdtemp(prefix='gunc_', dir=GUNCELLEME_DIZIN)
+        try:
+            log('Sürüm %s indiriliyor…' % hedef)
+            zip_yol = os.path.join(tmp, 'yeni.zip')
+            with open(zip_yol, 'wb') as f: f.write(_url_ac(zip_url, MAX_ZIP))
+            ust = zip_ac(zip_yol, os.path.join(tmp, 'a'))
+            yeni_kok = os.path.join(ust, PAKET)
+            if not os.path.isfile(os.path.join(yeni_kok, 'app', 'app.py')): raise GuncellemeHata('İndirilen paket "%s/app/app.py" içermiyor; kurulmadı.' % PAKET)
+            try:
+                with open(os.path.join(yeni_kok, 'VERSION'), encoding='utf-8-sig') as f: pk_surum = f.read().strip()
+            except OSError: pk_surum = ''
+            if pk_surum != hedef: raise GuncellemeHata('Paketin VERSION dosyası (%r) yayın etiketiyle (%s) uyuşmuyor; kurulmadı. Yayıncı hatası olabilir.' % (pk_surum, hedef))
+            for r in dosyalar(yeni_kok):                    # kaba doğrulama: yeni .py dosyaları derlenebilmeli
+                if r.endswith('.py'):
+                    with open(os.path.join(yeni_kok, r), 'rb') as f:
+                        try: compile(f.read(), r, 'exec')
+                        except SyntaxError as e: raise GuncellemeHata('Yeni sürümde sözdizimi hatası (%s): %s' % (r, e))
+
+            kod_zip = os.path.join(GUNCELLEME_DIZIN, 'kod_%s_%s.zip' % (zaman, yerel))
+            db_kopya = os.path.join(GUNCELLEME_DIZIN, 'db_%s_%s.db' % (zaman, yerel))
+            uv_once = user_version()
+            kod_yedegi(kod_zip); db_var = db_yedegi(db_kopya)
+            log('Yedek alındı: %s%s' % (os.path.basename(kod_zip), ' + ' + os.path.basename(db_kopya) if db_var else ''))
+            pip = pip_gerekli_mi(yeni_kok)
+            var = servis_var()
+
+            eklenen = []
+            try:
+                if var: durdur()
+                eklenen = kopyala(yeni_kok)
+                if pip: log('Gerekli paketler kuruluyor…'); pip_kur()
+                if var:
+                    baslat()
+                    if not saglik_bekle(): raise GuncellemeHata('Yeni sürüm 90 saniyede sağlıklı yanıt vermedi.')
+            except Exception as e:                          # noqa: BLE001 - her hatada geri al
+                log('HATA: %s  -> eski sürüme dönülüyor' % e)
+                try:
+                    if var: durdur()
+                    kodu_geri_yukle(kod_zip, eklenen)
+                    uv_sonra = user_version()
+                    if db_var and uv_sonra != uv_once:      # yeni sürüm şemayı değiştirmişse eski kod eski veritabanıyla çalışmalı
+                        shutil.copy2(db_kopya, db_yolu())
+                        for ek in ('-wal', '-shm'):
+                            try: os.remove(db_yolu() + ek)
+                            except OSError: pass
+                        log('Veritabanı güncelleme öncesi yedeğe döndürüldü.')
+                    if var: baslat(); ok = saglik_bekle(60)
+                    else: ok = True
+                    log('Eski sürüm geri yüklendi (%s)%s' % (yerel, '' if ok else ' ama sağlık kontrolü geçmedi: elle bakılmalı'))
+                except Exception as e2:                     # noqa: BLE001
+                    log('GERİ ALMA da başarısız: %s. Elle müdahale gerekir. Yedekler: %s' % (e2, GUNCELLEME_DIZIN))
+                durum_yaz(durum='geri_alindi', yerel=yerel_surum(), son_surum=hedef, mesaj=str(e))
+                raise GuncellemeHata('Güncelleme başarısız, eski sürüme dönüldü: %s' % e)
+
+            with open(SON_DOSYA, 'w', encoding='utf-8') as f:
+                json.dump({'onceki': yerel, 'yeni': hedef, 'kod_zip': kod_zip, 'db_yedek': db_kopya if db_var else None,
+                           'uv_once': uv_once, 'eklenen': eklenen, 'zaman': zaman}, f, ensure_ascii=False)
+            temizle()
+            if not var: log('UYARI: servis kurulu görünmüyor; yeni sürümün devreye girmesi için uygulamayı elle yeniden başlat.')
+            log('Güncellendi: %s -> %s' % (yerel, hedef))
+            durum_yaz(durum='guncellendi', yerel=hedef, son_surum=hedef, mesaj='%s sürümünden %s sürümüne güncellendi.' % (yerel, hedef))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+def temizle(tut=3):
+    """En eski yedekleri siler (son 3 güncellemenin yedeği kalır)."""
+    for on, uz in (('kod_', '.zip'), ('db_', '.db')):
+        try:
+            dl = sorted(f for f in os.listdir(GUNCELLEME_DIZIN) if f.startswith(on) and f.endswith(uz))
+            for f in dl[:-tut]: os.remove(os.path.join(GUNCELLEME_DIZIN, f))
+        except OSError: pass
+
+
+def geri_al():
+    with Kilit():
+        try:
+            with open(SON_DOSYA, encoding='utf-8') as f: s = json.load(f)
+        except (OSError, ValueError): raise GuncellemeHata('Geri alınacak bir güncelleme kaydı yok.')
+        if not os.path.exists(s['kod_zip']): raise GuncellemeHata('Yedek zip bulunamadı: ' + s['kod_zip'])
+        var = servis_var()
+        if var: durdur()
+        kodu_geri_yukle(s['kod_zip'], s.get('eklenen', []))
+        if var: baslat(); saglik_bekle(60)
+        log('Program dosyaları %s sürümüne geri alındı.' % s['onceki'])
+        durum_yaz(durum='geri_alindi', yerel=s['onceki'], mesaj='Elle geri alındı.')
+        if s.get('db_yedek') and user_version() != s.get('uv_once'):
+            print('NOT: Veritabanı şeması güncelleme sırasında değişmiş. Eski sürüm sorun çıkarırsa güncelleme öncesi yedeği geri yükle:\n  %s' % s['db_yedek'])
+        else:
+            print('Veriye dokunulmadı.')
+
+
+def ayar_acik():
+    return bool(env_oku('GUNCELLEME_DEPO', KOK).strip())
+
+
+def ac():
+    depo = env_oku('GUNCELLEME_DEPO', KOK).strip() or VARSAYILAN_DEPO
+    env_yaz('GUNCELLEME_DEPO', depo, KOK); env_yaz('GUNCELLEME_OTOMATIK', '1', KOK)
+    print('Sürekli güncel kalma AÇIK (%s). Her gece 03:30 civarı yeni sürüme bakılır; önce yedek alınır, veriler korunur.' % depo)
+
+
+def kapat():
+    env_yaz('GUNCELLEME_DEPO', '', KOK)
+    print('Sürekli güncel kalma KAPALI. Elle güncellemek için önce açman gerekir (menüden ya da guncelle.py --ac).')
+
+
+def soru(evet=False):
+    """Kurulumda bir kez sorar. .env'de GUNCELLEME_DEPO satırı (boş bile olsa) varsa daha önce karar verilmiştir, sormaz."""
+    try:
+        with open(os.path.join(KOK, '.env'), encoding='utf-8-sig') as f: var = re.search(r'(?m)^[ \t]*GUNCELLEME_DEPO[ \t]*=', f.read())
+    except OSError: var = None
+    if var: return
+    if evet: ac(); return
+    if not (sys.stdin and sys.stdin.isatty()): return        # etkileşimsiz kurulum: karar verilmez, güncelleme kapalı kalır
+    print('\n   Sürekli güncel kalsın mı?')
+    print('   E = her gece GitHub\'daki yeni sürümü kendiliğinden kurar (önce yedek alır, kayıtların ve ayarların korunur, sorun olursa eski sürüme döner)')
+    print('   H = güncelleme yapılmaz (sonra istersen menüden açarsın)')
+    try: c = input('   [E/h] ').strip().lower()
+    except EOFError: return
+    if c in ('', 'e', 'evet'): ac()
+    else: kapat()
+
+
+def main(argv=None):
+    utf8_cikti(); env_yukle()
+    a = set(argv if argv is not None else sys.argv[1:])
+    try:
+        if '--ac' in a: ac(); return 0
+        if '--kapat' in a: kapat(); return 0
+        if '--soru' in a: soru('--evet' in a); return 0
+        if '--geri-al' in a: geri_al(); return 0
+        if '--durum' in a:
+            try:
+                with open(DURUM_DOSYA, encoding='utf-8') as f: print(json.dumps(json.load(f), ensure_ascii=False, indent=1))
+            except (OSError, ValueError): print('Henüz kontrol yapılmadı.')
+            print('Kurulu sürüm:', yerel_surum()); print('Sürekli güncel kalma:', ('AÇIK (%s)' % env_oku('GUNCELLEME_DEPO', KOK).strip()) if ayar_acik() else 'KAPALI'); return 0
+        k = kontrol()
+        if k is None: print('Güncelleme kapalı (.env içinde GUNCELLEME_DEPO boş).'); return 0
+        yerel, hedef, zip_url, yeni = k
+        if not yeni:
+            log('Güncel: kurulu sürüm %s, en yeni %s.' % (yerel, hedef)); durum_yaz(durum='guncel', yerel=yerel, son_surum=hedef, mesaj='Sürüm güncel.'); return 0
+        log('Yeni sürüm var: %s -> %s' % (yerel, hedef))
+        durum_yaz(durum='yeni_var', yerel=yerel, son_surum=hedef, mesaj='Yeni sürüm var: %s' % hedef)
+        otomatik_ok = (os.environ.get('GUNCELLEME_OTOMATIK', '1').strip() != '0')
+        if '--uygula' in a or ('--otomatik' in a and otomatik_ok):
+            uygula(yerel, hedef, zip_url)
+        else:
+            print('Kurmak için:  guncelle.py --uygula' + ('' if '--otomatik' not in a else '   (GUNCELLEME_OTOMATIK=0 olduğu için kendiliğinden kurulmadı)'))
+        return 0
+    except GuncellemeHata as e:
+        log('HATA: %s' % e)
+        if not str(e).startswith('Güncelleme başarısız'): durum_yaz(durum='hata', mesaj=str(e))
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

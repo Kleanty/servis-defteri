@@ -69,10 +69,20 @@
     else { markaSel.value='__diger__'; markaDig.value=m; }
     markaDig.classList.toggle('d-none',markaSel.value!=='__diger__');
   }
+  // Kayıtlı araçta marka VE model doluysa bu kutular salt okunur olur (sunucu zaten kayıtlı dolu değeri değiştirmez; düzenlenebilir
+  // görünüp kaydedilmemesi kafa karıştırıyordu). Değiştirmek için Araçlar sayfası. Eksik olan araçta kutular açık kalır ve eksik tamamlanır.
+  function kilitArac(k){
+    var N='Kayıtlı araç bilgisi (değiştirmek için Araçlar sayfasını kullan)';
+    markaSel.style.pointerEvents=k?'none':''; markaSel.tabIndex=k?-1:0; markaSel.classList.toggle('salt-okunur',k);
+    markaDig.readOnly=k; modelIn.readOnly=k; modelIn.classList.toggle('salt-okunur',k);
+    [markaSel,modelIn].forEach(function(e){ if(k){ e.title=N; e.setAttribute('aria-readonly','true'); } else { e.removeAttribute('title'); e.removeAttribute('aria-readonly'); } });
+  }
   function setArac(goster,d){   // marka/model hep görünür ve isteğe bağlıdır; kayıtlı araçta kayıttaki değerlerle dolar
     if(d){
+      if(d.marka&&d.model){ markaYaz(d.marka); modelIn.value=d.model; oto=true; kilitArac(true); return; }
+      kilitArac(false);
       if(oto||(!markaSel.value&&!modelIn.value)){ markaYaz(d.marka||''); modelIn.value=d.model||''; oto=!!(d.marka||d.model); }
-    } else if(oto){ markaYaz(''); modelIn.value=''; oto=false; }
+    } else { kilitArac(false); if(oto){ markaYaz(''); modelIn.value=''; oto=false; } }
   }
   markaSel.addEventListener('change',function(){ oto=false; });
   modelIn.addEventListener('input',function(){ oto=false; });

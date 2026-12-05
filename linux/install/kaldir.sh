@@ -29,7 +29,7 @@ DATA="$DIZIN/data"; DIS=""
 [ -f "$DIZIN/.env" ] && DIS="$(grep -E '^YEDEK_KLASORU=' "$DIZIN/.env" | tail -1 | cut -d= -f2- | tr -d '\r"' )"
 
 adim "1/5 Servisler durduruluyor ve siliniyor"
-for u in servis-defteri.service servis-defteri-yedek.timer servis-defteri-yedek.service servis-defteri-usb.service; do
+for u in servis-defteri.service servis-defteri-yedek.timer servis-defteri-yedek.service servis-defteri-usb.service servis-defteri-guncelle.timer servis-defteri-guncelle.service; do
   if [ -f "$ETC/systemd/system/$u" ]; then
     $SUDO systemctl disable --now "$u" >/dev/null 2>&1
     if $SUDO rm -f "$ETC/systemd/system/$u"; then tamam "$u silindi."; else uyari "$u silinemedi."; fi

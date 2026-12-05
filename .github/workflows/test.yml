@@ -18,3 +18,13 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Testleri çalıştır
         run: python -m unittest discover -s tests -v
+
+  surum:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: linux ve windows VERSION aynı ve 1.2.3 biçiminde olmalı
+        run: |
+          a=$(tr -d '\r\n ' < linux/VERSION); b=$(tr -d '\r\n ' < windows/VERSION)
+          echo "linux=$a windows=$b"
+          [ "$a" = "$b" ] && echo "$a" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'

@@ -133,6 +133,9 @@ if [ "$YENI_ENV" = 1 ] && [ "$EVET" != 1 ] && [ -t 0 ]; then
   esac
 fi
 
+# Sürekli güncel kalma (E/h): GitHub'dan gece güncelleme. Daha önce karar verilmişse (.env'de GUNCELLEME_DEPO satırı) sorulmaz.
+if [ "$EVET" = 1 ]; then venv/bin/python scripts/guncelle.py --soru --evet || true; else venv/bin/python scripts/guncelle.py --soru || true; fi
+
 # Etiket yazıcısı: birden fazla USB yazıcı (ör. kâğıt yazıcısı) varsa yanlışına gönderilmesin diye KİMLİĞİ burada seçilir.
 if ! grep -qE '^[[:space:]]*ETIKET_USB_ID=[^[:space:]]' .env && [ "$EVET" != 1 ] && [ -t 0 ]; then
   mapfile -t YZ < <(python3 scripts/yazicilari_listele.py --satirlar 2>/dev/null || true)
@@ -199,6 +202,8 @@ uret servis-defteri.service servis-defteri.service
 uret servis-defteri-yedek.service servis-defteri-yedek.service
 uret servis-defteri-yedek.timer servis-defteri-yedek.timer
 uret servis-defteri-usb.service servis-defteri-usb.service
+uret servis-defteri-guncelle.service servis-defteri-guncelle.service
+uret servis-defteri-guncelle.timer servis-defteri-guncelle.timer
 
 # ---- 5/6  Sunucu olarak kur: tek sudo bloğu (servis, açılışta başlatma, uyku kapatma, saat senkronu, USB yazıcı izni, yedek zamanlayıcısı)
 adim "5/6  Servisi kur, açılışta başlat, bilgisayarı sunucu olarak ayarla (sudo)"
@@ -219,6 +224,8 @@ if cp "$DIZIN/install/servis-defteri-yedek.service" "$DIZIN/install/servis-defte
   if systemctl is-enabled --quiet servis-defteri-yedek.timer; then ok "Gece 02:00 yedeği (systemd zamanlayıcı) kuruldu; bilgisayar o saatte kapalıysa açılınca alınır"; TIMER=1; fi
 fi
 [ "$TIMER" = 1 ] || uy "Yedek zamanlayıcı kurulamadı (kurulum cron ile deneyecek)"
+# Gece güncelleme kontrolü: .env'de GUNCELLEME_DEPO boşsa betik hiçbir şey yapmaz (varsayılan: kapalı)
+if cp "$DIZIN/install/servis-defteri-guncelle.service" "$DIZIN/install/servis-defteri-guncelle.timer" "$ETC/systemd/system/" && systemctl daemon-reload && systemctl enable --now servis-defteri-guncelle.timer; then ok "Gece güncelleme kontrolü kuruldu (GUNCELLEME_DEPO ayarlanmadıkça hiçbir şey yapmaz)"; else uy "Güncelleme zamanlayıcısı kurulamadı"; fi
 if systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target >/dev/null 2>&1; then ok "Uyku / askıya alma / hazırda bekletme kapatıldı"; else uy "Uyku kapatılamadı"; fi
 if cat > "$ETC/systemd/logind.conf.d/servis-defteri.conf" <<'EOC'
 # Servis Defteri: bu bilgisayar sunucudur, uyumamalı

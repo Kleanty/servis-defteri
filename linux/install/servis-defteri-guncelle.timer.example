@@ -1,0 +1,11 @@
+# Her gece 03:30 civarı (rastgele 30 dk gecikmeyle, tüm dükkanlar aynı anda GitHub'a yüklenmesin). Kapalıysa açılınca çalışır.
+[Unit]
+Description=Servis Defteri - gece guncelleme kontrolu
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

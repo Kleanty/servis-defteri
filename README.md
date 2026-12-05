@@ -69,7 +69,8 @@ QR Çıkar sayfasındaki **Numara** sekmesiyle çıkan etiket için torpido üst
 - Durum akışı: Beklemede → Devam Ediyor → Tamamlandı (araç teslim edilince)
 - **Araç hasar haritası**: iş emrinde araç şeması üzerinde parça başına hasar türü ve şiddeti (yalnızca usta görür)
 - Para takibi bilinçli olarak yoktur; yalnızca servis kaydı tutulur
-- İsteğe bağlı **entegrasyon API'si** (varsayılan kapalı, yalnızca HTTPS + API anahtarı): muhasebe programı plakadaki tek açık iş emrine işlem, durum ve not ekler; yeni iş emri açmaz, emin olunamayanlar "Eşleşmeyen" listesinde onay bekler. API belgesi (PDF), OpenAPI ve 5 dilde örnek kod her paketin `docs/` klasöründe, dışarıdan deneme aracı `tools/` klasöründedir
+- **Otomatik güncelleme** (isteğe bağlı, varsayılan kapalı): dükkanlar her gece GitHub'daki yeni sürüme bakar; önce veritabanı + kod yedeği alır, `data/` ve `.env`'e dokunmadan yeniler, sağlık kontrolü geçmezse eski sürüme döner. Windows görev zamanlayıcı, Linux/Pi systemd timer. Ayrıntı: `docs/GUNCELLEME.md`
+- İsteğe bağlı **entegrasyon API'si** (varsayılan kapalı, yalnızca HTTPS + API anahtarı): muhasebe programı plakadaki tek açık iş emrine işlem, durum ve not ekler; varsayılan olarak yeni iş emri açmaz (yalnızca `.env` içinde `ENTEGRASYON_YENI_KAYIT=1` ise açar), emin olunamayanlar "Eşleşmeyen" listesinde onay bekler. API belgesi (PDF), OpenAPI ve 5 dilde örnek kod her paketin `docs/` klasöründe, dışarıdan deneme aracı `tools/` klasöründedir
 - **WhatsApp şablonları**, arama, istatistik, **Excel/CSV dışa aktarma**, **Silinenler** (30 gün geri alınabilir), **Hareketler** (hangi cihaz ne yaptı; İstatistik sayfasında, 180 gün)
 - **Yedek**: gece otomatik yedek; Windows'ta USB bellek ve Google Drive, Linux'ta USB ve rclone seçenekleri
 - **Çevrimdışı çalışır** (Bootstrap yerel dosyadır), telefonda öncelikli arayüz, Türkçe
@@ -104,7 +105,7 @@ Python 3 · Flask 3 · Waitress · SQLite (WAL) · Jinja2 · Bootstrap 5.3 (yere
 
 - **Windows** ve **Linux (Raspberry Pi)** sürümleri geliştiricisi tarafından gerçek cihazlarda kurulup denendi: kurulum, menü, etiket yazdırma ve QR servis sayfası çalışıyor.
 - Raspberry Pi + Xprinter XP-470B gerçek donanımda test edildi.
-- Otomatik testler (`tests/`) her push'ta GitHub Actions ile iki klasör için de koşar (henüz ilk push yapılmadı, sonuçlar görülmedi).
+- Otomatik testler (`tests/`) her push'ta GitHub Actions ile iki klasör için de koşar.
 - `systemd` yeniden başlatma sınırı ayarları (`StartLimit*`, `RestartPreventExitStatus`) için ayrı bir sınama yapılmadı.
 
 ## Güvenlik özeti

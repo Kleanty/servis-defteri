@@ -1247,8 +1247,12 @@ def ent_is_emri():
         db.commit(); log_olay(f'ENTEGRASYON incelemeye alındı: {kayit_no} · {plaka} · {neden}')
         return jsonify(ok=True,tekrar=False,eslesti=False,durum='beklemede',neden=neden),202
     except sqlite3.IntegrityError:
-        db.rollback(); var=db.execute('SELECT is_emri_id,durum FROM entegrasyon_kayit WHERE kayit_no=?',(kayit_no,)).fetchone()
-        if var: return jsonify(ok=True,tekrar=True,durum=var['durum'],is_emri_id=var['is_emri_id']),200
+        db.rollback(); var=db.execute('SELECT is_emri_id,durum,veri FROM entegrasyon_kayit WHERE kayit_no=?',(kayit_no,)).fetchone()
+        if var:    # eş zamanlı yarışı kaybeden istek: içerik aynıysa tekrar, farklıysa ilk yoldaki gibi 409
+            try: ayni=json.loads(var['veri'] or '{}')==v
+            except ValueError: ayni=True
+            if not ayni: return jsonify(ok=False,kod='IDEMPOTENCY_CONFLICT',hata='Bu kayit_no daha önce FARKLI içerikle işlendi; kayıt değiştirilmedi. Düzeltme için yeni bir kayit_no kullanın veya Servis Defteri\'nden elle düzenleyin.',durum=var['durum'],is_emri_id=var['is_emri_id']),409
+            return jsonify(ok=True,tekrar=True,durum=var['durum'],is_emri_id=var['is_emri_id']),200
         return red('Eş zamanlı aynı kayıt işleniyor; birkaç saniye sonra aynı isteği tekrar gönderin.',409,'CONFLICT')
     except sqlite3.Error:
         db.rollback(); app.logger.exception('Entegrasyon DB hatası'); return red('Veritabanı hatası, tekrar dene.',500,'SERVER_ERROR')

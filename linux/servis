@@ -1,6 +1,6 @@
 #!/bin/bash
 # Servis Defteri - tek komut. Argümansız çalıştırınca numaralı menü açılır.
-#   ./servis kur | kaldir | durum | baslat | durdur | yeniden | yedek | geri-yukle | sifre | api-test | yazici-test | rapor | log | konum | domain | bulut-yedek-kur | calistir | demo
+#   ./servis kur | kaldir | durum | baslat | durdur | yeniden | yedek | geri-yukle | sifre | api-test | yazici-test | rapor | log | konum | domain | bulut-yedek-kur | calistir | demo | guncelle [ac|kapat] | guncelle-kur | guncelle-geri-al
 set -u
 cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" || exit 1
 DIZIN="$(pwd)"; PY="$DIZIN/venv/bin/python"; SERVIS=servis-defteri
@@ -18,6 +18,7 @@ ozet() {   # menünün üstündeki durum özeti (Windows menüsündeki gibi: ner
   [ -x "$PY" ] && "$PY" -I -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('$(adres)/saglik', timeout=2).status == 200 else 1)" 2>/dev/null && u="cevap veriyor"
   son=$(ls -1t data/yedekler/servis_2*.db 2>/dev/null | head -1); nm=$(env_deger PUBLIC_BASE_URL)
   echo "  Klasör : $DIZIN"
+  echo "  Sürüm  : $(cat VERSION 2>/dev/null || echo bilinmiyor)   |   güncelleme: $([ -n "$(env_deger GUNCELLEME_DEPO)" ] && echo "açık ($(env_deger GUNCELLEME_DEPO))" || echo "kapalı")"
   echo "  Servis : $d   |   uygulama: $u"
   echo "  Panel  : $(adres)   |   internet adresi: ${nm:-ayarlanmamış (menü 13)}"
   hl="harita yok (menü 14)"; [ -n "$(env_deger HARITA_LINK)" ] && hl="harita ayarlı"
@@ -101,6 +102,9 @@ MN
 dizin_yoksa_cik() { [ -f "$DIZIN/servis" ] || { echo "  Program klasörü silindi, menü kapanıyor."; exit 0; }; }
 sifre() { gerek_venv; "$PY" scripts/sifre_degistir.py && { servis_var && $SUDO systemctl restart "$SERVIS" && echo "Servis yeniden başlatıldı, yeni şifre geçerli." || echo "Şifre değişti (servis kurulu değil; çalışıyorsa yeniden başlat)."; }; }
 api_test() { gerek_venv; "$PY" scripts/entegrasyon_deneme.py "$@"; }
+guncelle() {   # yeni sürüm var mı bakar; 'guncelle-kur' kurar (root gerekir: servisi yeniden başlatır); 'guncelle-geri-al' son güncellemeyi geri alır
+  gerek_venv; case "${1:-bak}" in kur) shift; $SUDO "$PY" scripts/guncelle.py --uygula;; geri-al) $SUDO "$PY" scripts/guncelle.py --geri-al;; ac) "$PY" scripts/guncelle.py --ac;; kapat) "$PY" scripts/guncelle.py --kapat;; durum) "$PY" scripts/guncelle.py --durum;; *) "$PY" scripts/guncelle.py;; esac
+}
 calistir() { gerek_venv; echo "Ön planda çalışıyor (durdurmak için Ctrl+C). Servis olarak kurulu değilse bilgisayar kapanınca durur."; exec "$PY" scripts/calistir.py; }
 yazici_test() {
   gerek_venv; echo "== Takılı USB yazıcılar"; python3 scripts/yazicilari_listele.py
@@ -128,6 +132,7 @@ case "$k" in
   log) if [ "${1:-}" = "-f" ]; then $SUDO journalctl -u $SERVIS -f; else $SUDO journalctl -u $SERVIS -n 100 --no-pager; fi;;
   yazici-test|yazicilar) yazici_test;; rapor) rapor;; calistir) calistir;;
   konum) konum "$@";; domain) domain "$@";;
+  guncelle) guncelle "$@";; guncelle-kur) guncelle kur;; guncelle-geri-al) guncelle geri-al;;
   demo) gerek_venv; "$PY" scripts/demo_veri.py;;
   menu) menu;;
   *) sed -n 2,3p "$0";;

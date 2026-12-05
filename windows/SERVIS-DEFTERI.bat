@@ -58,6 +58,7 @@ echo   11^) Kur / guncelle
 echo   12^) Kaldir
 echo   13^) Alan adi ^(domain^) bagla
 echo   14^) Konum: Google Haritalar linki
+echo   15^) Guncelleme: surekli guncel kalsin ac/kapat, simdi kur, geri al
 echo    0^) Cikis
 echo.
 set "SEC="
@@ -82,6 +83,7 @@ if "%SEC%"=="11" set "KOMUT=kur"
 if "%SEC%"=="12" set "KOMUT=kaldir"
 if "%SEC%"=="13" set "KOMUT=domain"
 if "%SEC%"=="14" set "KOMUT=konum"
+if "%SEC%"=="15" set "KOMUT=guncelle"
 if not "%KOMUT%"=="" goto :komut_calistir
 echo Gecersiz secim. Cikmak icin 0 yaz.
 goto :dongu
@@ -127,10 +129,23 @@ if "%KOMUT%"=="yeniden" goto :yeniden
 if "%KOMUT%"=="yedek" goto :yedek
 if "%KOMUT%"=="geri-yukle" goto :geriyukle
 if "%KOMUT%"=="sifre" goto :sifre
-if "%KOMUT%"=="api-test" goto :apitest
-if "%KOMUT%"=="yazici-test" goto :yazicitest
+if "%KOMUT%"=="api-test" goto :guncelle
+"%PY%" scripts\guncelle.py --durum
+echo.
+set "GSEC="
+set /p "GSEC=  [A]c: surekli guncel kalsin  [H]ayir: kapat  [K]ur (simdi)  [B]ak  [G]eri al  [Enter]=Cik: "
+if defined GSEC set "GSEC=%GSEC:"=%"
+if /i "%GSEC%"=="a" "%PY%" scripts\guncelle.py --ac
+if /i "%GSEC%"=="h" "%PY%" scripts\guncelle.py --kapat
+if /i "%GSEC%"=="k" "%PY%" scripts\guncelle.py --uygula
+if /i "%GSEC%"=="b" "%PY%" scripts\guncelle.py
+if /i "%GSEC%"=="g" "%PY%" scripts\guncelle.py --geri-al
+exit /b 0
+
+:apitestif "%KOMUT%"=="yazici-test" goto :yazicitest
 if "%KOMUT%"=="domain" goto :domain
 if "%KOMUT%"=="konum" goto :konum
+if "%KOMUT%"=="guncelle" goto :guncelle
 echo Bilinmeyen komut: %KOMUT%
 exit /b 1
 

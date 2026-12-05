@@ -1,6 +1,6 @@
 # Servis Defteri Entegrasyon API (kısa özet)
 
-Dış sistemin (ör. muhasebe programı) gönderdiği kaydı, ustanın Servis Defteri'nde açtığı iş emriyle eşleştirir. **Yeni iş emri açmaz.**
+Dış sistemin (ör. muhasebe programı) gönderdiği kaydı, ustanın Servis Defteri'nde açtığı iş emriyle eşleştirir. Varsayılan olarak yeni iş emri açmaz. Yalnızca `.env` içinde `ENTEGRASYON_YENI_KAYIT=1` seçiliyse, araç veya açık iş emri bulunamadığında yeni iş emri açabilir.
 **Adım adım rehber (kurulum, gerçek senaryolar, hata yönetimi, örnek kodlar):** `API-REHBER.md` / `Servis-Defteri-API-Rehber.pdf`
 Tam belge: `Servis-Defteri-Entegrasyon-API.pdf` (örnek kodlarla) · makine-okunur: `openapi.yaml` · örnekler: `ornekler/`
 
