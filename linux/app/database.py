@@ -1,6 +1,7 @@
 import os
 import secrets
 import sqlite3
+import time
 from datetime import timedelta
 
 from flask import current_app, g
@@ -48,7 +49,13 @@ def init_db(db_path, backup_dir, cop_days, now, tr_upper, temiz_plaka):
     # ikinci süreci (yeniden başlatma, betik) sırada bekletir (timeout=30): çakışan/yarım migration olmaz.
     connection = sqlite3.connect(db_path, timeout=30, isolation_level=None)
     try:
-        connection.execute('PRAGMA journal_mode=WAL')
+        # WAL'a geçiş kilit ister ve aynı anda başlayan başka süreç varsa "database is locked" ile ANINDA düşebilir
+        # (SQLite bu pragma'da bekleme süresini her durumda uygulamaz). Kısa aralıklarla yeniden denenir; başka hata aynen yükselir.
+        for deneme in range(120):
+            try: connection.execute('PRAGMA journal_mode=WAL'); break
+            except sqlite3.OperationalError as e:
+                if deneme == 119 or not any(k in str(e).lower() for k in ('locked', 'busy')): raise
+                time.sleep(0.25)
         connection.execute('BEGIN IMMEDIATE')
         _script(connection, '''CREATE TABLE IF NOT EXISTS musteriler(id INTEGER PRIMARY KEY AUTOINCREMENT,ad_soyad TEXT NOT NULL,telefon TEXT,eposta TEXT,adres TEXT,notlar TEXT);
         CREATE TABLE IF NOT EXISTS araclar(id INTEGER PRIMARY KEY AUTOINCREMENT,musteri_id INTEGER NOT NULL,plaka TEXT NOT NULL UNIQUE,marka TEXT,model TEXT,model_yili INTEGER,kilometre INTEGER,yakit_tipi TEXT,sanziman TEXT,renk TEXT,lpg_durumu INTEGER NOT NULL DEFAULT 0,notlar TEXT,FOREIGN KEY(musteri_id) REFERENCES musteriler(id));
