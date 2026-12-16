@@ -11,7 +11,7 @@ bash install/kurulum.sh        # sorulara E/h yanıtla; soru istemezsen: bash in
 Betik tek seferde şunları yapar (yönetici gerektiren kısım tek blokta, sudo şifresi bir kez sorulur):
 1. Eksik paketleri kurar (`python3-venv`, `libusb`; cron yoksa `cron`).
 2. Sanal ortam ve bağımlılıkları kurar (sürümler `constraints.txt` ile sabit).
-3. `.env` oluşturur, **işletme adı / telefon / adres** sorar (boş bırakılabilir), **API anahtarını** ve **ilk giriş şifresini** üretir.
+3. `.env` oluşturur, **işletme adını** ve (isteğe bağlı) Google Haritalar linkini sorar; telefon, adres, saatler, hizmet kartları gibi diğerlerini sonra `./servis ozellestir` ile girersin, **API anahtarını** ve **ilk giriş şifresini** üretir.
 4. Servisi kurar ve **açılışta kendiliğinden başlatır** (systemd).
 5. **Bilgisayarı sunucu olarak ayarlar:** uyku/askıya alma/hazırda bekletme kapalı, dizüstüyse kapak kapanınca açık kalır, saat otomatik eşitlenir (NTP), USB etiket yazıcısına izin verilir.
 6. **Yedeği kurar:** gece 02:00 zamanlayıcısı (bilgisayar o saatte kapalıysa açılınca alır; saat dilimi `.env` içindeki `SAAT_DILIMI`) ve **etiketi `servisyedek` olan USB bellek takılınca otomatik yedek**. Uygulamanın gerçekten cevap verdiğini doğrular.
@@ -36,6 +36,7 @@ Argümansız çalıştırınca numaralı menü açılır. Komutlar:
 | `./servis yazici-test` | Takılı USB yazıcıları listeler ve deneme etiketi basar |
 | `./servis rapor` | Durum + son kayıtlar + yazıcılar; `data/rapor.txt` dosyasına da yazar (şifre/anahtar içermez) |
 | `./servis log` | Servis kayıtları (`log -f` canlı izler) |
+| `./servis ozellestir` | İşletme bilgileri menüsü: ad, telefon, adres, saatler, harita, Google puanı, Instagram, hizmet kartları, markalar (`data/isletme.env`) |
 | `./servis konum` / `domain` | Google Haritalar linkinden konum / alan adı bağlama (docs/DOMAIN-BAGLAMA.txt) |
 | `./servis kaldir` | Servisleri, udev/uyku ayarlarını ve cron satırını siler; kayıtları saklama/silme sorulur |
 | `./servis bulut-yedek-kur` | İsteğe bağlı Google Drive yedeği (kurulumda sorulmaz) |

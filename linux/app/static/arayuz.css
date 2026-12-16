@@ -4,8 +4,8 @@ html{-webkit-text-size-adjust:100%}
 body.bg-light{background-color:var(--zemin)!important}
 body{color:var(--yazi);font-size:1.0625rem;line-height:1.55}
 main.container-fluid{max-width:1100px;margin-inline:auto}
-h4{font-size:1.45rem;font-weight:700;letter-spacing:-.01em;margin:.3rem 0 1rem}
-h5{font-weight:700}
+h4,h2.h4{font-size:1.45rem;font-weight:700;letter-spacing:-.01em;margin:.3rem 0 1rem}
+h5,h3.h5,h2.h5{font-weight:700}
 .small-muted{color:var(--sessiz)!important;font-size:.9rem}
 a{text-underline-offset:3px}
 /* formlar */
@@ -66,6 +66,10 @@ a{color:#187a50}a:hover{color:#126241}
 .serit-devam{--serit:#1f6fb5}.serit-warning{--serit:#e0a100}.serit-success{--serit:#187a50}.serit-secondary{--serit:#7b8794}.serit-danger{--serit:#c0392b}.serit-info{--serit:#0aa2c0}.serit-primary{--serit:#1f6fb5}
 /* ===== dokunma alanları ve küçük yazılar ===== */
 .btn-mini{min-height:44px;border-radius:14px}
+.baslik-satir{display:flex;align-items:center;gap:.6rem;margin:.1rem 0 .5rem}      /* geri oku + başlık aynı satırda: sayfa uzamaz */
+.baslik-satir h4,.baslik-satir h2{margin:0!important;line-height:1.1}
+.geri-ok{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:14px;border:1px solid #ced4da;background:#fff;color:#374151;text-decoration:none;font-size:1.3rem;font-weight:700;line-height:1}
+.geri-ok:hover,.geri-ok:focus-visible{background:#e9ecef;color:#111827}
 .btn-mini.ik{min-width:48px;justify-content:center}
 .form-check{display:flex;align-items:center;gap:.65rem;padding-left:0;min-height:44px}
 .form-check .form-check-input{margin:0;float:none;width:1.7rem;height:1.7rem;flex:none}
@@ -95,7 +99,7 @@ a.small.d-inline-block{padding:.6rem .25rem}
 .list-group.shadow-sm{border-radius:16px;overflow:hidden}
 /* yeni iş emri formu: sade yardımcı satırlar */
 .ozel-plaka{min-height:32px;margin-top:.25rem}
-.ozel-plaka .form-check-input{width:1.15rem;height:1.15rem}
+.ozel-plaka .form-check-input{width:1.5rem;height:1.5rem}
 .ozel-plaka .form-check-label{font-size:.88rem;color:#556579}
 .plaka-yeni{display:inline-block;background:var(--marka-acik);color:var(--marka-yazi);font-weight:600;font-size:.92rem;border-radius:10px;padding:.2rem .65rem;white-space:nowrap}
 /* alan altı hata mesajı */

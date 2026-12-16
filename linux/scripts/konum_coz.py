@@ -10,7 +10,7 @@ Not: Linkten yalnızca işletme ADI ve KONUM okunur. Telefon, adres ve Google pu
 import os, re, sys, urllib.parse, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _ortam import env_oku, env_yaz, env_yukle, utf8_cikti
+from _ortam import ISLETME, env_oku, env_yaz, env_yukle, utf8_cikti
 
 IZINLI = re.compile(r'^(?:[a-z0-9-]+\.)*google\.[a-z]{2,3}(?:\.[a-z]{2})?$|^maps\.app\.goo\.gl$|^goo\.gl$|^g\.co$|^share\.google$')
 KISA = ('maps.app.goo.gl', 'goo.gl', 'g.co', 'share.google')
@@ -79,13 +79,13 @@ def buyuk_harf(s):
 
 
 def uygula(link, bilgi, ad_kullan, kok=None):
-    """Ayarları .env'e yazar. Döndürdüğü liste: yazılan anahtarlar."""
+    """Ayarları data/isletme.env'e yazar. Döndürdüğü liste: yazılan anahtarlar."""
     yazilan = []
-    env_yaz('HARITA_LINK', link, kok); yazilan.append('HARITA_LINK')
+    env_yaz('HARITA_LINK', link, kok, ISLETME); yazilan.append('HARITA_LINK')
     g = gomulu_harita(bilgi)
-    if g: env_yaz('HARITA_EMBED_URL', g, kok); yazilan.append('HARITA_EMBED_URL')
+    if g: env_yaz('HARITA_EMBED_URL', g, kok, ISLETME); yazilan.append('HARITA_EMBED_URL')
     if ad_kullan and bilgi.get('ad'):
-        env_yaz('ISLETME_ADI', bilgi['ad'], kok); env_yaz('ETIKET_BASLIK', buyuk_harf(bilgi['ad'])[:18], kok); yazilan += ['ISLETME_ADI', 'ETIKET_BASLIK']
+        env_yaz('ISLETME_ADI', bilgi['ad'], kok, ISLETME); env_yaz('ETIKET_BASLIK', buyuk_harf(bilgi['ad'])[:18], kok, ISLETME); yazilan += ['ISLETME_ADI', 'ETIKET_BASLIK']
     return yazilan
 
 
@@ -113,12 +113,12 @@ def main(argv=None):
     if bilgi['enlem']: print('   Konum           : %s, %s' % (bilgi['enlem'], bilgi['boylam']))
     ad_kullan = False
     if bilgi['ad']:
-        mevcut = env_oku('ISLETME_ADI'); varsayilan_evet = mevcut in ('', 'Servis Defteri')
+        mevcut = env_oku('ISLETME_ADI', None, ISLETME) or env_oku('ISLETME_ADI'); varsayilan_evet = mevcut in ('', 'Servis Defteri')
         c = _sor('   Isletme adi "%s" olarak kullanilsin mi? [%s] ' % (bilgi['ad'], 'E/h' if varsayilan_evet else 'e/H'), 'e' if varsayilan_evet else 'h').lower()
         ad_kullan = c.startswith('e') or (not c and varsayilan_evet)
     yazilan = uygula(link, bilgi, ad_kullan)
     print('   Kaydedildi: ' + ', '.join(yazilan) + '.')
-    print('   (Telefon, adres ve Google puani linkten alinamaz; gerekirse .env dosyasindan ISLETME_TEL / ISLETME_ADRES yaz.)')
+    print('   (Telefon, adres ve Google puani linkten alinamaz; gerekirse Ozellestir (SERVIS-DEFTERI.bat / ./servis ozellestir) ile yaz.)')
     if not kurulum: print('   Degisikligin gorunmesi icin uygulama yeniden baslatilir.')
     return 0
 

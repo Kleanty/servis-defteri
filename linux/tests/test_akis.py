@@ -1,12 +1,10 @@
 import os
 import shutil
 import sqlite3
-import subprocess
 import sys
 import tempfile
 import unittest
 from contextlib import closing
-from datetime import datetime
 from pathlib import Path
 
 
@@ -108,7 +106,7 @@ class AkisSayfalari(unittest.TestCase):
         html = r.get_data(as_text=True)
         self.assertIn('id="hizliForm"', html)
         self.assertIn('value="35ABC123"', html)
-        self.assertIn('name="gelis_nedeni"', html)
+        self.assertIn('name="yapilan_islem"', html); self.assertNotIn('name="gelis_nedeni"', html)      # tek alan: iş emri açılırken de "Yapılan işlem"
         liste = self.client.get("/is-emirleri").get_data(as_text=True)
         self.assertNotIn('id="hizliForm"', liste)           # liste artık formsuz ve hafif
         self.assertIn("/yeni", liste)
@@ -242,6 +240,65 @@ class AkisSayfalari(unittest.TestCase):
         r = self.post("/musteriler/ekle", {"ad_soyad": "Yeni Musteri", "telefon": "0532 000 00 00"})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(self.query("SELECT COUNT(*) FROM musteriler WHERE ad_soyad='YENİ MUSTERI' OR ad_soyad LIKE 'YEN%'")[0][0], 1)
+
+
+    # ---- Araç kimliği koruması (plaka = araç kimliği) ----
+    def test_kimlik_celiskisi_birim(self):
+        k = self.application.kimlik_celiskisi
+        self.assertIsNone(k("Volkswagen", "Golf", "VW", "Golf 1.6 TDI"))
+        self.assertIsNone(k("Mercedes-Benz", "C180", "Mercedes", "C 180"))
+        self.assertIsNone(k("Renault", "Clio", "", ""))            # boş alan çelişki değildir
+        self.assertIsNone(k("", "", "Fiat", "Egea"))
+        self.assertIsNone(k("Fiat", "Egea", "FİAT", "egea sedan"))  # Türkçe büyük harf + kapsama
+        self.assertIn("marka uyuşmuyor", k("Fiat", "Egea", "Renault", "Clio"))
+        self.assertIn("model uyuşmuyor", k("Fiat", "Egea", "Fiat", "Linea"))
+
+    def _hizli_ac(self, plaka, marka, model, km="1000"):
+        return self.post("/is-emirleri/hizli", {"plaka": plaka, "giris_km": km, "gelis_nedeni": "Bakım", "musteri_ad": "Usta", "telefon": "0532 111 22 33", "marka": marka, "model": model})
+
+    def test_hizli_form_kayitli_plakaya_baska_arac_yazilmaz(self):
+        self.assertEqual(self._hizli_ac("35 ABC 123", "Fiat", "Egea").status_code, 302)
+        self.assertEqual(self.query("SELECT COUNT(*) FROM is_emirleri")[0][0], 1)
+        r = self._hizli_ac("35ABC123", "Renault", "Clio", "1200")          # aynı plaka, başka marka
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("başka bir araç olarak kayıtlı", r.get_data(as_text=True))
+        self.assertEqual(self.query("SELECT COUNT(*) FROM is_emirleri")[0][0], 1)
+        self.assertEqual(self.query("SELECT marka, model FROM araclar")[0], ("Fiat", "Egea"))
+        r = self._hizli_ac("35 ABC 123", "Fiat", "Linea", "1200")          # aynı marka, başka model
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(self.query("SELECT COUNT(*) FROM is_emirleri")[0][0], 1)
+        # aynı araç (takma ad / boş alan) normal şekilde açılır
+        self.assertEqual(self._hizli_ac("35 ABC 123", "FIAT", "Egea", "1300").status_code, 302)
+        self.assertEqual(self._hizli_ac("35 ABC 123", "", "", "1400").status_code, 302)
+        self.assertEqual(self.query("SELECT COUNT(*) FROM is_emirleri")[0][0], 3)
+
+    def _duzenle(self, arac_id, plaka, onay=False):
+        a = self.query("SELECT musteri_id FROM araclar WHERE id=?", (arac_id,))[0][0]
+        f = {"musteri_id": a, "plaka": plaka, "marka": "Fiat", "model": "Egea"}
+        if onay: f["plaka_degisim_onay"] = "1"
+        return self.post(f"/araclar/duzenle/{arac_id}", f)
+
+    def test_plaka_degisimi_gecmisi_olan_aracta_onay_ister(self):
+        ie, arac = self._hizli("35 ABC 123")
+        r = self._duzenle(arac, "35 ABC 124")
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.query("SELECT plaka FROM araclar WHERE id=?", (arac,))[0][0], "35ABC123")      # onaysız: değişmedi
+        self.assertIn("Plaka değişiyor", self.client.get(f"/araclar/duzenle/{arac}").get_data(as_text=True))
+        self.assertIn('name="plaka_degisim_onay"', self.client.get(f"/araclar/duzenle/{arac}").get_data(as_text=True))
+        self._duzenle(arac, "35 ABC 123")                                                                    # plaka aynı: onay gerekmez
+        self.assertEqual(self.query("SELECT plaka FROM araclar WHERE id=?", (arac,))[0][0], "35ABC123")
+        self.assertEqual(self._duzenle(arac, "35 ABC 124", onay=True).status_code, 302)
+        self.assertEqual(self.query("SELECT plaka FROM araclar WHERE id=?", (arac,))[0][0], "35ABC124")      # onaylı: değişti
+        self.assertEqual(self.query("SELECT COUNT(*) FROM is_emirleri WHERE arac_id=?", (arac,))[0][0], 1)  # geçmiş duruyor
+
+    def test_plaka_degisimi_gecmisi_olmayan_aracta_onay_istemez(self):
+        self._hizli("35 ABC 123")
+        with closing(sqlite3.connect(self.db_path)) as c:
+            c.execute("INSERT INTO musteriler(ad_soyad) VALUES('BOŞ')"); mid = c.execute("SELECT MAX(id) FROM musteriler").fetchone()[0]
+            c.execute("INSERT INTO araclar(musteri_id,plaka,qr_token) VALUES(?,?,?)", (mid, "35DDD444", "tok-bos")); c.commit()
+        arac = self.query("SELECT id FROM araclar WHERE plaka='35DDD444'")[0][0]
+        self.assertEqual(self._duzenle(arac, "35 DDD 445").status_code, 302)
+        self.assertEqual(self.query("SELECT plaka FROM araclar WHERE id=?", (arac,))[0][0], "35DDD445")
 
 
 if __name__ == "__main__":

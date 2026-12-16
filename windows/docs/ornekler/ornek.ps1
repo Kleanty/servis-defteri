@@ -11,5 +11,5 @@ try {
     $yanit | ConvertTo-Json            # eslesti=true -> 200, durum=beklemede -> 202
 } catch {
     $kod = [int]$_.Exception.Response.StatusCode
-    "HTTP $kod : " + $_.ErrorDetails.Message   # 401/422/409 duzeltmeden tekrar denenmez; 5xx tekrar denenir
+    "HTTP $kod : " + $_.ErrorDetails.Message   # 401/422 duzeltmeden tekrar denenmez; 5xx tekrar denenir
 }

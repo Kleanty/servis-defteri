@@ -61,8 +61,9 @@ class KonumTest(unittest.TestCase):
         k = tempfile.mkdtemp(); open(os.path.join(k, '.env'), 'w').write('ISLETME_ADI=Servis Defteri\n')
         y = K.uygula('https://maps.app.goo.gl/x', {'ad': 'Taner Mühendislik', 'enlem': '37.1', 'boylam': '35.2'}, True, k)
         self.assertEqual(y, ['HARITA_LINK', 'HARITA_EMBED_URL', 'ISLETME_ADI', 'ETIKET_BASLIK'])
-        self.assertEqual(_ortam.env_oku('ETIKET_BASLIK', k), 'TANER MÜHENDİSLİK')
-        self.assertTrue(_ortam.env_oku('HARITA_EMBED_URL', k).startswith('https://www.google.com/maps?q=37.1,35.2'))     # CSP frame-src https://www.google.com
+        self.assertEqual(_ortam.env_oku('ETIKET_BASLIK', k, _ortam.ISLETME), 'TANER MÜHENDİSLİK')      # işletme bilgileri data/isletme.env'e yazılır, .env'e değil
+        self.assertEqual(_ortam.env_oku('ETIKET_BASLIK', k), '')
+        self.assertTrue(_ortam.env_oku('HARITA_EMBED_URL', k, _ortam.ISLETME).startswith('https://www.google.com/maps?q=37.1,35.2'))     # CSP frame-src https://www.google.com
 
 
 class DomainTest(unittest.TestCase):

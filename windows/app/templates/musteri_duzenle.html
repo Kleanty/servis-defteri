@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% block content %}
-<h4>👤 Müşteri Düzenle</h4>
+<div class="baslik-satir"><a class="geri-ok" href="{{url_for('musteriler')}}" aria-label="Müşteriler" title="Müşteriler">←</a><h2 class="h4">👤 Müşteri Düzenle</h2></div>
 <form method="post" class="card p-3" autocomplete="off" data-dogrula>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label class="form-label" for="ad_soyad">Ad soyad</label>
@@ -10,8 +10,8 @@
   <input class="form-control mb-2" id="eposta" name="eposta" type="email" maxlength="120" data-kural="eposta" value="{{m.eposta or ''}}" placeholder="E-posta">
   <label class="form-label" for="adres">Adres</label>
   <textarea class="form-control mb-2" id="adres" name="adres" rows="2" maxlength="250" placeholder="Adres">{{m.adres or ''}}</textarea>
-  <label class="form-label" for="notlar">Not</label>
-  <textarea class="form-control mb-2" id="notlar" name="notlar" rows="2" maxlength="1000" placeholder="Not">{{m.notlar or ''}}</textarea>
+  <label class="form-label" for="notlar">Notlar</label>
+  <textarea class="form-control mb-2" id="notlar" name="notlar" rows="2" maxlength="1000" placeholder="Notlar">{{m.notlar or ''}}</textarea>
   <div class="small-muted mb-2">Oluşturma: {{m.olusturuldu_at|zaman}} · Son düzenleme: {{m.guncellendi_at|zaman}}</div>
   <div class="d-flex gap-2 mt-1"><button class="btn btn-primary btn-lg flex-fill">Kaydet</button><a class="btn btn-outline-secondary btn-lg" href="{{url_for('musteriler')}}">Vazgeç</a></div>
 </form>

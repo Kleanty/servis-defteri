@@ -22,7 +22,7 @@ function bildir(array $kayit, int $deneme = 3): array {
             sleep($bekle); continue;
         }
         if ($kod >= 500 || ($kod === 409 && ($json['kod'] ?? '') === 'CONFLICT')) { sleep(2 ** $n); continue; }   // gecici: ayni kayit_no ile tekrar
-        return [$kod, $json];                                                 // 401/422/409(IDEMPOTENCY_CONFLICT): duzeltmeden tekrar denemeyin
+        return [$kod, $json];                                                 // 401/422/409 haric (CONFLICT hariç): duzeltmeden tekrar denemeyin
     }
     return [0, ['hata' => 'ulasilamadi']];
 }

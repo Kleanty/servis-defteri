@@ -15,7 +15,7 @@ def bildir(kayit, deneme=3):
             govde = json.loads(e.read().decode() or "{}")
             if e.code == 429: time.sleep(int(e.headers.get("Retry-After", "300"))); continue
             if e.code >= 500 or (e.code == 409 and govde.get("kod") == "CONFLICT"): time.sleep(2 ** n); continue   # gecici: ayni kayit_no ile tekrar
-            return e.code, govde                                           # 401/422/409(IDEMPOTENCY_CONFLICT): duzeltmeden tekrar denemeyin
+            return e.code, govde                                           # 401/422/409 haric (CONFLICT hariç): duzeltmeden tekrar denemeyin
         except OSError: time.sleep(2 ** n)
     return 0, {"hata": "ulasilamadi"}
 

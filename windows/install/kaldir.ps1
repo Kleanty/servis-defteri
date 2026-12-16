@@ -6,6 +6,7 @@
 param([switch]$Evet, [switch]$VeriSil, [switch]$VeriSakla, [switch]$ProgramiSakla, [switch]$PythonSil)
 $ErrorActionPreference = 'Continue'
 $Hedef = 'C:\ServisDefteri'
+$kalanPort = 5000; try { if (([IO.File]::ReadAllText((Join-Path $Hedef '.env'))) -match '(?m)^\s*(?:DINLE_PORT|PORT)\s*=\s*(\d{1,5})\s*$') { $kalanPort = [int]$Matches[1] } } catch {}   # kurulum baska port secmis olabilir; klasor silinmeden once okunur
 $Log = Join-Path $env:TEMP 'servis-defteri-kaldir.log'
 function Adim($m) { Write-Host ''; Write-Host ('>> ' + $m) -ForegroundColor Cyan }
 function Tamam($m) { Write-Host ('   OK  ' + $m) -ForegroundColor Green }
@@ -94,6 +95,8 @@ $klasorSilinsin = ($secim -eq 1 -or $secim -eq 2); $silmeZamanlandi = $false
 if ($secim -eq 1) {
   $yedekKlasor = 'C:\ServisDefteriYedek-' + (Get-Date -Format 'yyyyMMdd-HHmm')
   New-Item -ItemType Directory -Force -Path $yedekKlasor | Out-Null
+  # Yedekte sifre ozeti, API anahtari, Drive belirteci var: yalnizca SYSTEM ve Yoneticiler okuyabilsin
+  try { $null = & icacls $yedekKlasor /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' 2>&1 } catch {}
   robocopy $dataKlasor (Join-Path $yedekKlasor 'data') /E /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
   $rc = $LASTEXITCODE; $global:LASTEXITCODE = 0
   if (Test-Path $envDosya) { try { Copy-Item $envDosya (Join-Path $yedekKlasor '.env') -Force } catch {} }
@@ -162,7 +165,7 @@ $g2 = [bool](Get-ScheduledTask -TaskName 'ServisDefteri-Yedek' -ErrorAction Sile
 if ($g1 -or $g2) { Uyari 'Windows gorevlerinden biri hala duruyor.' } else { Tamam 'Windows gorevleri kaldirildi.' }
 if (Test-Path (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'Servis Defteri.lnk')) { Uyari 'Masaustu kisayolu duruyor.' } else { Tamam 'Masaustu kisayollari kaldirildi.' }
 if ($klasorSilinsin) { if (Test-Path $Hedef) { if ($silmeZamanlandi) { Write-Host (' ... ' + $Hedef + ' pencere kapaninca silinecek (zamanlandi).') -ForegroundColor Yellow } else { Uyari ($Hedef + ' duruyor.') } } else { Tamam ($Hedef + ' silindi.') } }
-try { $dinleyen = Get-NetTCPConnection -LocalPort 5000 -State Listen -ErrorAction SilentlyContinue; if ($dinleyen) { Uyari 'Port 5000 hala bir program tarafindan kullaniliyor (baska bir kopya calisiyor olabilir).' } else { Tamam 'Port 5000 bos.' } } catch {}
+try { $dinleyen = Get-NetTCPConnection -LocalPort $kalanPort -State Listen -ErrorAction SilentlyContinue; if ($dinleyen) { Uyari ('Port ' + $kalanPort + ' hala bir program tarafindan kullaniliyor (baska bir kopya calisiyor olabilir).') } else { Tamam ('Port ' + $kalanPort + ' bos.') } } catch {}
 if ($secim -eq 1 -and $klasorSilinsin) { Write-Host (' Kayitlariniz burada: ' + $yedekKlasor) -ForegroundColor Yellow }
 if ($disYedek) { Write-Host (' Dis yedek klasoru SILINMEDI: ' + $disYedek) -ForegroundColor Yellow }
 if (Get-Service -Name 'cloudflared' -ErrorAction SilentlyContinue) {

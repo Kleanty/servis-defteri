@@ -25,6 +25,13 @@ function Env-Yaz([string]$Anahtar, [string]$Deger) {
   if ($m -match $kalip) { $m = [regex]::Replace($m, $kalip, { param($x) $Anahtar + '=' + $d }) } else { $m = $m.TrimEnd() + "`n" + $Anahtar + '=' + $d + "`n" }
   [IO.File]::WriteAllText($yol, $m, (New-Object Text.UTF8Encoding($false)))
 }
+function Isletme-Yaz([string]$Anahtar, [string]$Deger) {
+  # Gizli olmayan isletme bilgileri data\isletme.env dosyasina yazilir (.env'de yalniz sifre/anahtar/teknik ayarlar kalir)
+  $yol = Join-Path $Hedef 'data\isletme.env'; $m = ''; if (Test-Path $yol) { $m = [IO.File]::ReadAllText($yol) }; $d = ($Deger -replace '[\r\n]', ' ').Trim()
+  $kalip = '(?m)^\s*' + [regex]::Escape($Anahtar) + '\s*=.*$'
+  if ($m -match $kalip) { $m = [regex]::Replace($m, $kalip, { param($x) $Anahtar + '=' + $d }) } else { $m = $m.TrimEnd() + "`n" + $Anahtar + '=' + $d + "`n"; $m = $m.TrimStart() }
+  [IO.File]::WriteAllText($yol, $m, (New-Object Text.UTF8Encoding($false)))
+}
 function Uyari($m) { Write-Host ('   !!  ' + $m) -ForegroundColor Yellow }
 
 try {
@@ -36,6 +43,8 @@ try {
 
   # ---- 1) Dosyalari yerlestir
   Adim '1/8 Dosyalar C:\ServisDefteri klasorune yerlestiriliyor'
+  # Onceki bir kaldirmadan kalan "klasoru sil" kaydi (RunOnce) yeni kurulumu silmesin
+  try { Remove-ItemProperty -Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name 'ServisDefteriSil' -ErrorAction SilentlyContinue } catch {}
   # Guncelleme: calisan eski surum dursun, yeni dosyalar yerlessin, sonra yeniden baslasin (veriler yerinde kalir)
   try { Stop-ScheduledTask -TaskName 'ServisDefteri' -ErrorAction SilentlyContinue } catch {}
   Start-Sleep -Seconds 2
@@ -142,7 +151,7 @@ try {
   # ---- Dis sistem (muhasebe vb.) API anahtari (yoksa uretilir; mevcut anahtar ve .env'deki diger ayarlar KORUNUR)
   $envYol = Join-Path $Hedef '.env'
   $envMetin = if (Test-Path $envYol) { [IO.File]::ReadAllText($envYol) } else { '' }
-  if ($envMetin -notmatch '(?m)^\s*ENTEGRASYON_API_ANAHTARI\s*=\s*\S') {
+  if ($envMetin -notmatch '(?m)^[ \t]*ENTEGRASYON_API_ANAHTARI[ \t]*=[ \t]*\S') {
     $rng = [Security.Cryptography.RandomNumberGenerator]::Create(); $bayt = New-Object byte[] 30; $rng.GetBytes($bayt)
     $apiAnahtar = ([Convert]::ToBase64String($bayt)).Replace('+','A').Replace('/','B').Replace('=','')
     $yeniSatir = "`r`n# Dis sistem API entegrasyonu (docs\ENTEGRASYON-API.md). Bu anahtari yalnizca entegrasyonu kuracak firmaya ver.`r`nENTEGRASYON_API_ANAHTARI=$apiAnahtar`r`n"
@@ -173,28 +182,31 @@ try {
     }
   }
 
-  # ---- Isletme bilgileri (yalnizca ilk kurulumda sorulur; bos birakilirsa sonra .env dosyasindan degistirilir)
-  if ($yeniEnv) {
-    Adim 'Isletme bilgileri (vitrin sayfasi ve etiket icin; bos birakip Enter ile gecebilirsin, sonra C:\ServisDefteri\.env dosyasindan degistirirsin)'
+  # ---- Isletme adi (ilk kurulumda zorunlu); telefon, adres, saatler, hizmet kartlari vb. sonra "Ozellestir" menusunden girilir
+  $islDosya = Join-Path $Hedef 'data\isletme.env'
+  $adVar = $false; try { if (([IO.File]::ReadAllText($islDosya)) -match '(?m)^[ \t]*ISLETME_ADI[ \t]*=[ \t]*(\S.*)$') { $adVar = $true } } catch {}
+  if (-not $adVar) {
+    Adim 'Isletme adi ve konum (vitrin sayfasi ve etiket icin). Telefon, adres, saatler, hizmet kartlari gibi digerlerini sonra SERVIS-DEFTERI.bat > 17 (Ozellestir) ile girersin'
     # Google Haritalar linki: isletme adi + konum (vitrinde harita ve "Yol tarifi") otomatik alinir; bos birakilabilir
     & $vpy (Join-Path $Hedef 'scripts\konum_coz.py') --kurulum
     $global:LASTEXITCODE = 0
-    $adVar = $false; try { if (([IO.File]::ReadAllText((Join-Path $Hedef '.env'))) -match '(?m)^\s*ISLETME_ADI\s*=\s*(\S.*)$') { $adVar = ($Matches[1].Trim() -ne 'Servis Defteri') } } catch {}
-    if (-not $adVar) { $v = Read-Host '   Isletme adi'; if ($v.Trim()) { Env-Yaz 'ISLETME_ADI' $v; Env-Yaz 'ETIKET_BASLIK' ($v.Trim().ToUpper().Substring(0, [Math]::Min(18, $v.Trim().Length))) } }
-    $v = Read-Host '   Telefon'; if ($v.Trim()) { Env-Yaz 'ISLETME_TEL' $v }
-    $v = Read-Host '   Adres'; if ($v.Trim()) { Env-Yaz 'ISLETME_ADRES' $v }
-    $v = (Read-Host '   Instagram (istege bagli: @kullanici veya adres)').Trim() -replace '\s', ''
-    if ($v) {
-      $v = $v.TrimStart('@')
-      if ($v -match '^https?://\S+$') { Env-Yaz 'ISLETME_INSTAGRAM' $v }
-      elseif ($v -match '^[A-Za-z0-9._]{1,30}$') { Env-Yaz 'ISLETME_INSTAGRAM' ('https://www.instagram.com/' + $v) }
-      else { Uyari 'Instagram yazimi anlasilamadi, atlandi (sonra .env dosyasindan ekleyebilirsin)' }
+    try { if (([IO.File]::ReadAllText($islDosya)) -match '(?m)^[ \t]*ISLETME_ADI[ \t]*=[ \t]*(\S.*)$') { $adVar = $true } } catch {}
+    for ($deneme = 0; (-not $adVar) -and $deneme -lt 3; $deneme++) {
+      $v = Read-Host '   Isletme adi (zorunlu)'
+      if ($v.Trim()) { Isletme-Yaz 'ISLETME_ADI' $v; Isletme-Yaz 'ETIKET_BASLIK' ($v.Trim().ToUpper().Substring(0, [Math]::Min(18, $v.Trim().Length))); $adVar = $true }
     }
+    if (-not $adVar) { Uyari 'Isletme adi girilmedi; sonra SERVIS-DEFTERI.bat > 17 (Ozellestir) ile girebilirsin' }
   }
 
   # ---- Surekli guncel kalma (E/H): GitHub'dan gece guncelleme. Daha once karar verildiyse (.env'de GUNCELLEME_DEPO satiri) sorulmaz.
   & $vpy (Join-Path $Hedef 'scripts\guncelle.py') --soru
   $global:LASTEXITCODE = 0
+
+  # ---- Port secimi: .env'deki port (yoksa 5000) baska bir programda doluysa bos bir port secilip .env'e yazilir.
+  # Eski kopya adim 1'de durduruldu; yani 'dolu' ise baska bir program kullaniyordur.
+  $portCikti = & $vpy (Join-Path $Hedef 'scripts\port_sec.py')
+  $global:LASTEXITCODE = 0
+  $Port = 5000; if ((($portCikti | Select-Object -Last 1) -as [string]) -match 'PORT=(\d{1,5})') { $Port = [int]$Matches[1] }
 
   # ---- 4) Otomatik baslatma
   Adim '4/8 Bilgisayar acilinca otomatik baslatma ayarlaniyor'
@@ -226,11 +238,11 @@ try {
   Adim '6/8 Uygulamanin acilmasi bekleniyor'
   $calisiyor = $false
   for ($i = 0; $i -lt 45; $i++) {
-    try { $r = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:5000/saglik' -TimeoutSec 3; if ($r.StatusCode -eq 200) { $calisiyor = $true; break } } catch {}
+    try { $r = Invoke-WebRequest -UseBasicParsing -Uri ('http://127.0.0.1:' + $Port + '/saglik') -TimeoutSec 3; if ($r.StatusCode -eq 200) { $calisiyor = $true; break } } catch {}
     Start-Sleep -Seconds 1
   }
   if ($calisiyor) {
-    Tamam 'Uygulama calisiyor: http://localhost:5000'
+    Tamam ('Uygulama calisiyor: http://localhost:' + $Port)
     $tablo = & $vpy -c "import sqlite3; c=sqlite3.connect('data/servis.db'); print(c.execute('select count(*) from sqlite_master').fetchone()[0])" 2>&1
     if ($LASTEXITCODE -eq 0 -and [int]$tablo -gt 0) { Tamam ('Veritabani baglantisi dogrulandi (' + $tablo + ' tablo/indeks).') } else { Uyari 'Veritabani dogrulanamadi: data\servis.db' }
   } else { Uyari 'Uygulama 45 saniyede acilmadi. data\sunucu.log dosyasina bak veya bilgisayari yeniden baslat.' }
@@ -240,7 +252,8 @@ try {
   $env:PYTHONUTF8 = '1'
   $ErrorActionPreference = 'Continue'   # yazici betikleri stderr'e yazsa bile kurulum durmasin
   # Birden fazla yazici (or. kagit yazicisi) olabilir: etiket yazicisini KULLANICI secer; program yalnizca onu kullanir.
-  $mevcutAd = ''; try { if (([IO.File]::ReadAllText((Join-Path $Hedef '.env'))) -match '(?m)^\s*ETIKET_YAZICI_ADI\s*=\s*(\S.*)$') { $mevcutAd = $Matches[1].Trim() } } catch {}
+  $yazSecildi = $false
+  $mevcutAd = ''; try { if (([IO.File]::ReadAllText((Join-Path $Hedef '.env'))) -match '(?m)^[ \t]*ETIKET_YAZICI_ADI[ \t]*=[ \t]*(\S.*)$') { $mevcutAd = $Matches[1].Trim() } } catch {}
   if (-not $mevcutAd) {
     $yz = @(); try { $yz = @(Get-Printer -ErrorAction Stop | Select-Object -ExpandProperty Name) } catch { try { $yz = @(Get-CimInstance Win32_Printer -ErrorAction Stop | Select-Object -ExpandProperty Name) } catch {} }
     $yz = @($yz | Where-Object { $_ -notmatch '(?i)^(Microsoft|OneNote|Fax|Root Print|Send To|Adobe PDF)' })
@@ -250,7 +263,7 @@ try {
       for ($i = 0; $i -lt $yz.Count; $i++) { Write-Host ('     ' + ($i + 1) + ') ' + $yz[$i]); if (-not $oner -and $yz[$i] -match '(?i)xprinter|xp-|etiket|label|barkod|barcode') { $oner = $i + 1 } }
       $soru = '   Etiket (barkod) yazicisinin numarasi' + $(if ($oner) { " [Enter = $oner]" } else { ' [Enter = simdilik gec]' }) + ': '
       $c = (Read-Host $soru).Trim(); if (-not $c -and $oner) { $c = "$oner" }
-      if ($c -match '^\d+$' -and [int]$c -ge 1 -and [int]$c -le $yz.Count) { Env-Yaz 'ETIKET_YAZICI_ADI' $yz[[int]$c - 1]; Tamam ('Etiket yazicisi secildi: ' + $yz[[int]$c - 1]) }
+      if ($c -match '^\d+$' -and [int]$c -ge 1 -and [int]$c -le $yz.Count) { Env-Yaz 'ETIKET_YAZICI_ADI' $yz[[int]$c - 1]; $yazSecildi = $true; Tamam ('Etiket yazicisi secildi: ' + $yz[[int]$c - 1]) }
       else { Uyari 'Etiket yazicisi SECILMEDI: secilmezse etiket CIKMAZ. Sonra: SERVIS-DEFTERI.bat > 8 (Yazici testi / yazici sec), listeden numarasini sec.' }
     } else { Uyari 'Windows''ta kurulu yazici gorunmuyor. Yazici surucusunu kurunca .env icine ETIKET_YAZICI_ADI=yazici adi yaz.' }
   } else { Tamam ('Etiket yazicisi (.env): ' + $mevcutAd) }
@@ -265,6 +278,8 @@ try {
     Uyari 'Etiket yazicisi bulunamadi. XP-470B USB ile takili, acik ve surucusu kurulu mu? Sonra SERVIS-DEFTERI.bat > Yazici testi calistir. Adi farkliysa .env icine ETIKET_YAZICI_ADI=... yaz.'
   }
 
+  # Yazici adi uygulama baslatildiktan SONRA .env'e yazildi: calisan uygulama yeni adi gorsun diye yeniden baslatilir
+  if ($yazSecildi) { try { Stop-ScheduledTask -TaskName 'ServisDefteri' -ErrorAction SilentlyContinue; Start-Sleep -Seconds 3; Start-ScheduledTask -TaskName 'ServisDefteri' -ErrorAction SilentlyContinue } catch {} }
   $ErrorActionPreference = 'Stop'
   # ---- 7) Masaustu kisayolu + ilk sifre
   Adim '8/8 Masaustu kisayolu olusturuluyor'
@@ -281,14 +296,14 @@ try {
     $lnk = $ws.CreateShortcut((Join-Path $masa 'Servis Defteri - Yeniden Baslat.lnk'))
     $lnk.TargetPath = Join-Path $Hedef 'SERVIS-DEFTERI.bat'; $lnk.Arguments = 'yeniden'; $lnk.WorkingDirectory = $Hedef; $lnk.IconLocation = $ikon + ',0'; $lnk.Description = 'Servis Defteri sistemini yeniden baslatir'; $lnk.Save()
     Tamam 'Masaustune "Servis Defteri" ve "Servis Defteri - Yeniden Baslat" kisayollari konuldu.'
-  } catch { Uyari 'Kisayol olusturulamadi (onemli degil): tarayicida http://localhost:5000/login adresini ac.' }
+  } catch { Uyari ('Kisayol olusturulamadi (onemli degil): tarayicida http://localhost:' + $Port + '/login adresini ac.') }
 
   Write-Host ''
   Write-Host '=============================================' -ForegroundColor Green
   Write-Host '   KURULUM TAMAMLANDI' -ForegroundColor Green
   Write-Host '=============================================' -ForegroundColor Green
-  Write-Host ' Panel : http://localhost:5000/login   (masaustundeki "Servis Defteri" kisayolu)'
-  Write-Host ' Site  : http://localhost:5000'
+  Write-Host (' Panel : http://localhost:' + $Port + '/login   (masaustundeki "Servis Defteri" kisayolu)')
+  Write-Host (' Site  : http://localhost:' + $Port)
   if ($yedekYuklendi) { Write-Host ' Eski yedek yuklendi: musteri ve is emri kayitlarin geri geldi (sifre yedekle gelmez, yukarida belirledigin sifreyi kullan).' -ForegroundColor Green }
   Write-Host ' Domain baglamak icin (alanadiniz.com): C:\ServisDefteri\docs\DOMAIN-BAGLAMA.txt dosyasini oku; Cloudflare tunelini kurunca SERVIS-DEFTERI.bat > 13 (Alan adi bagla).'
   try { Stop-Transcript | Out-Null } catch {}      # asagida gosterilen ilk sifre kurulum kaydina (log) yazilmasin

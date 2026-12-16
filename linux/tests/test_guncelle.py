@@ -49,6 +49,7 @@ class GuncelleTest(unittest.TestCase):
         open(os.path.join(self.kok, 'requirements.txt'), 'w').write('Flask==3.1.3\n')
         open(os.path.join(self.kok, '.env'), 'w').write('ISLETME_ADI=Dükkan A\n')
         open(os.path.join(self.kok, 'data', 'not.txt'), 'w').write('dükkan verisi')
+        open(os.path.join(self.kok, 'data', 'isletme.env'), 'w', encoding='utf-8').write('ISLETME_ADI=Dükkan A\nISLETME_ADRES=Çarşı Mah. 5\n')      # Özelleştir'in yazdığı işletme bilgileri
         c = sqlite3.connect(os.path.join(self.kok, 'data', 'servis.db')); c.execute('CREATE TABLE t(a)'); c.execute("INSERT INTO t VALUES('kayit1')"); c.execute('PRAGMA user_version=3'); c.commit(); c.close()
         os.environ['GUNCELLEME_API_TABAN'] = 'http://127.0.0.1:%d' % self.gh.port
         os.environ['GUNCELLEME_DEPO'] = 'ahmet/servis-defteri'; os.environ.pop('GUNCELLEME_SURUM', None); os.environ.pop('GUNCELLEME_OTOMATIK', None)
@@ -82,6 +83,7 @@ class GuncelleTest(unittest.TestCase):
         self.assertEqual(self.oku('VERSION').strip(), '1.1.0'); self.assertTrue(os.path.exists(os.path.join(self.kok, 'app', 'yeni_dosya.py')))
         self.assertEqual(self.oku('.env'), 'ISLETME_ADI=Dükkan A\n')                    # .env ezilmedi
         self.assertEqual(self.oku('data', 'not.txt'), 'dükkan verisi')                  # data ezilmedi
+        self.assertEqual(self.oku('data', 'isletme.env'), 'ISLETME_ADI=Dükkan A\nISLETME_ADRES=Çarşı Mah. 5\n')      # işletme adı/adres/telefon güncellemede korunur
         self.assertFalse(os.path.exists(os.path.join(self.kok, 'data', 'BUNU_EZMEMELI.txt')))
         c = sqlite3.connect(os.path.join(self.kok, 'data', 'servis.db')); self.assertEqual(c.execute('SELECT a FROM t').fetchone()[0], 'kayit1'); c.close()
         self.assertEqual(self.olay, ['durdur', 'baslat'])

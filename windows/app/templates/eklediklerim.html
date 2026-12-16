@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% block content %}
-<h4 class="mb-1 d-flex align-items-center gap-2"><svg class="ik-svg bslk-ik" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> Eklediklerim</h4>
+<div class="baslik-satir"><a class="geri-ok" href="{{url_for('dashboard')}}" aria-label="Panel" title="Panel">←</a><h2 class="h4 mb-1 d-flex align-items-center gap-2"><svg class="ik-svg bslk-ik" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> Eklediklerim</h2></div>
 <div class="small-muted mb-3">Hazır listede olmayan işlemleri buraya ekle. İş emri yazarken “Eklediklerim” bölümünde ve yazarken öneri olarak çıkar. Birden fazla eklemek için virgülle ayır.</div>
 
 <form method="post" action="{{url_for('eklediklerim_ekle')}}" class="mb-4" autocomplete="off" data-dogrula>
@@ -17,5 +17,4 @@
   <form method="post" action="{{url_for('eklediklerim_sil',islem_id=r.id)}}" data-confirm="“{{r.ad}}” listenden silinsin mi? (Eski iş emirleri değişmez.)"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-danger btn-sm d-inline-flex align-items-center gap-1 sil-dugme" aria-label="{{r.ad}} sil"><svg class="ik-svg ik-kucuk" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>Sil</button></form>
 </div>{% else %}<div class="list-group-item text-center text-muted py-5">Henüz bir şey eklemedin.<br>Yukarıdaki kutuya yazıp “Ekle”ye bas.</div>{% endfor %}
 </div></div>
-<a class="btn btn-outline-secondary" href="{{url_for('dashboard')}}">← Panele dön</a>
 {% endblock %}

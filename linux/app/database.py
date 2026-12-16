@@ -71,6 +71,9 @@ def init_db(db_path, backup_dir, cop_days, now, tr_upper, temiz_plaka):
         connection.execute('CREATE TABLE IF NOT EXISTS giris_deneme(ip TEXT NOT NULL,zaman REAL NOT NULL)')
         connection.execute('CREATE INDEX IF NOT EXISTS ix_giris_deneme ON giris_deneme(ip,zaman)')
         connection.execute('DELETE FROM cop WHERE silindi_at<?', ((local_now() - timedelta(days=cop_days)).strftime('%Y-%m-%d %H:%M:%S'),))
+        for column in ('ziyaret_no TEXT', 'belge_turu TEXT', 'belge_durumu TEXT', 'belge_tarihi TEXT', 'belge_surumu INTEGER', 'guncellendi_at TEXT'):
+            _add_column(connection, 'entegrasyon_kayit', column)
+        connection.execute('CREATE INDEX IF NOT EXISTS ix_entegrasyon_ziyaret ON entegrasyon_kayit(ziyaret_no)')
         for column in ('olusturuldu_at TEXT', 'guncellendi_at TEXT'):
             _add_column(connection, 'musteriler', column)
         for column in ('qr_token TEXT', 'olusturuldu_at TEXT', 'guncellendi_at TEXT', 'hatirlatma_at TEXT'):

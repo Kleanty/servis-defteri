@@ -3,7 +3,7 @@
 .chip{border-radius:2rem;min-height:44px}
 </style>
 
-<h4 class="mb-3">📋 İş Emirleri</h4>
+<h2 class="h4 mb-3">📋 İş Emirleri</h2>
 <a class="btn btn-amber w-100 py-2 fw-bold mb-3" href="{{url_for('yeni_is_emri')}}">➕ Yeni İş Emri</a>
 
 <span id="liste"></span>
@@ -23,10 +23,10 @@
 {% for i in kayitlar %}
 <div class="col"><div class="card h-100 shadow-sm kart-durum serit-{{durum_renk[i.durum]|replace('primary','devam')}}"><div class="card-body p-3 d-flex flex-column">
   <div class="d-flex justify-content-between align-items-start gap-2">
-    <a class="text-decoration-none text-reset" href="{{url_for('arac_detay',arac_id=i.arac_id)}}" aria-label="{{i.plaka|plaka_goster}} araç sayfası"><div class="fs-3 fw-bold lh-1 text-nowrap">{{i.plaka|plaka_goster}} <span class="small-muted fs-6">›</span></div><div class="fw-semibold mt-1">{{i.ad_soyad}}</div></a>
+    <a class="text-decoration-none text-reset" href="{{url_for('arac_detay',arac_id=i.arac_id)}}"><div class="fs-3 fw-bold lh-1 text-nowrap">{{i.plaka|plaka_goster}} <span class="small-muted fs-6">›</span></div><div class="fw-semibold mt-1">{{i.ad_soyad}}</div></a>
     <span class="badge text-bg-{{durum_renk[i.durum]|replace('primary','devam')}} fs-6">{{i.durum}}</span>
   </div>
-  <div class="mt-2">{{i.yapilan_islem or i.gelis_nedeni or 'İşlem belirtilmemiş'}}</div>
+  <div class="mt-2">{{i.yapilan_islem or i.gelis_nedeni or 'İşlem henüz girilmedi'}}</div>
   <div class="small-muted mt-1">
     Geliş {{i.gelis_at|zaman}}{% if i.durum=='Tamamlandı' and i.gidis_at %} · Teslim {{i.gidis_at|zaman}}{% endif %}{% if i.giris_km %} · {{'{:,}'.format(i.giris_km).replace(',','.')}} km{% endif %}
     {% if i.durum!='Tamamlandı' %}{% set gn=i.gelis_at|gun_once %}{% if gn>=1 %}<span class="d-block {{ 'text-danger fw-semibold' if (gn>=bekleyen_gun and i.durum=='Devam Ediyor') else '' }}">⏳ {{gn}} gündür serviste</span>{% endif %}{% endif %}

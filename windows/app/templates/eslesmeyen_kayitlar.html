@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% block content %}
-<h4 class="mb-1">🔗 Dış sistemden gelenler</h4>
+<div class="baslik-satir"><a class="geri-ok" href="{{url_for('dashboard')}}" aria-label="Panel" title="Panel">←</a><h2 class="h4 fs-5 mb-1 text-nowrap">🔗 Dış sistemden gelenler</h2></div>
 <div class="small-muted mb-3">Muhasebe programı gibi dış sistemlerden gelen kayıtlar. Hiçbir şey kendiliğinden tahmin edilmez.</div>
 <ul class="nav nav-pills nav-fill mb-3 gap-1">
   <li class="nav-item"><a class="nav-link py-3 fw-semibold {{ 'active' if sekme=='bekleyen' else '' }}" href="{{url_for('eslesmeyen_kayitlar',sekme='bekleyen')}}">Karar bekleyen {% if liste %}<span class="badge text-bg-danger">{{liste|length}}</span>{% endif %}</a></li>
@@ -15,13 +15,13 @@
     {% if x.v.ad %}<div>Müşteri: {{x.v.ad}}</div>{% endif %}
     {% if x.v.yapilan %}<div>İşlemler: {{x.v.yapilan}}</div>{% endif %}
     {% if x.v.durum %}<div>Durum: {{x.v.durum}}</div>{% endif %}
-    {% if x.v.notlar %}<div>Not: {{x.v.notlar}}</div>{% endif %}
+    {% if x.v.notlar %}<div>Notlar: {{x.v.notlar}}</div>{% endif %}
     <div class="small-muted">Kayıt no: {{x.kayit_no}}</div>
   </div>
   {% for ad in x.adaylar %}
   <form method="post" action="{{url_for('eslesmeyen_islem',kayit_no=x.kayit_no,eylem='bagla')}}" class="mb-2">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="is_emri_id" value="{{ad.id}}">
-    <button class="btn btn-outline-primary w-100 text-start py-2">Bu iş emrine bağla → #{{ad.id}} · {{(ad.gelis_at or '')[:16]}} · {{ad.giris_km or '-'}} km · {{ad.gelis_nedeni or 'işlem yazılmamış'}}</button>
+    <button class="btn btn-outline-primary w-100 text-start py-2">Bu iş emrine bağla → #{{ad.id}} · {{(ad.gelis_at or '')[:16]}} · {{ad.giris_km or '-'}} km · {{ad.yapilan_islem or ad.gelis_nedeni or 'işlem yazılmamış'}}</button>
   </form>
   {% endfor %}
   <div class="d-grid gap-2" style="grid-template-columns:2fr 1fr">
@@ -40,7 +40,7 @@
     {% if x.ad %}<div>Müşteri: {{x.ad}}</div>{% endif %}
     {% if x.islem %}<div>İşlemler: {{x.islem}}</div>{% endif %}
     {% if x.durum %}<div>Durum: {{x.durum}}</div>{% endif %}
-    {% if x['not'] %}<div>Not: {{x['not']}}</div>{% endif %}
+    {% if x['not'] %}<div>Notlar: {{x['not']}}</div>{% endif %}
     {% for g in x.gizli %}<div>{{g}}: ***</div>{% endfor %}
     {% if x.kayit_no %}<div class="small-muted">Kayıt no: {{x.kayit_no}}</div>{% endif %}
   </div>

@@ -41,7 +41,7 @@ func bildir(kayit map[string]any, deneme int) (int, map[string]any) {
 			time.Sleep(time.Duration(1<<n) * time.Second)
 			continue
 		}
-		return yanit.StatusCode, j // 200 eslesti/tekrar, 202 incelemeye alindi; 401/422/409(IDEMPOTENCY_CONFLICT): duzeltmeden tekrar denemeyin
+		return yanit.StatusCode, j // 200 eslesti/tekrar, 202 incelemeye alindi; 401/422/409 haric (CONFLICT hariç): duzeltmeden tekrar denemeyin
 	}
 	return 0, map[string]any{"hata": "ulasilamadi"}
 }

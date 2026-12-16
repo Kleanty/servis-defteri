@@ -1,6 +1,6 @@
 #!/bin/bash
 # Servis Defteri - tek komut. Argümansız çalıştırınca numaralı menü açılır.
-#   ./servis kur | kaldir | durum | baslat | durdur | yeniden | yedek | geri-yukle | sifre | api-test | yazici-test | rapor | log | konum | domain | bulut-yedek-kur | calistir | demo | guncelle [ac|kapat] | guncelle-kur | guncelle-geri-al
+#   ./servis kur | kaldir | durum | baslat | durdur | yeniden | yedek | geri-yukle | sifre | api-test | yazici-test | rapor | log | konum | domain | ozellestir | bulut-yedek-kur | calistir | demo | guncelle [ac|kapat] | guncelle-kur | guncelle-geri-al | arac-kontrol
 set -u
 cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" || exit 1
 DIZIN="$(pwd)"; PY="$DIZIN/venv/bin/python"; SERVIS=servis-defteri
@@ -11,7 +11,7 @@ servis_komut() {   # baslat | durdur | yeniden: servis kurulu değilse açık s�
   if ! servis_var; then echo "  Servis KURULU DEĞİL, bu yüzden '$1' çalışmaz. Kurmak için menüden 11 (ya da ./servis kur) ve 5. adımda E yaz."; echo "  Kurmadan ön planda denemek için: ./servis calistir"; return 1; fi
   case "$1" in baslat) $SUDO systemctl start "$SERVIS";; durdur) $SUDO systemctl stop "$SERVIS";; yeniden) $SUDO systemctl restart "$SERVIS";; esac && echo "  Tamam: $1"
 }
-env_deger() { grep -E "^$1=" .env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '\r"'; }
+env_deger() { cat .env data/isletme.env 2>/dev/null | grep -E "^$1=" | tail -1 | cut -d= -f2- | tr -d '\r"'; }      # data/isletme.env (işletme bilgileri) .env'nin üstüne geçer
 ozet() {   # menünün üstündeki durum özeti (Windows menüsündeki gibi: nerede, çalışıyor mu, adres, domain, yedek)
   local d="kurulu değil (menü 11: Kur)" u="cevap vermiyor" son nm hl sd
   if servis_var; then d="$(systemctl is-active "$SERVIS" 2>/dev/null)"; [ "$d" = active ] && d="çalışıyor" || d="DURMUŞ ($d)"; fi
@@ -85,6 +85,8 @@ menu() {
   10) Google Drive yedeği kur (isteğe bağlı)
   11) Kur / güncelle     12) Kaldır
   13) Alan adı (domain) bağla      14) Konum: Google Haritalar linki
+  15) Araç kayıtları denetimi (salt okunur; karışma izi arar)
+  16) Özelleştir: işletme adı, telefon, adres, saatler, harita, hizmet kartları...
    0) Çıkış
 MN
     read -r -p "  Seçim: " s || exit 0
@@ -93,14 +95,15 @@ MN
       0) exit 0;;
       1) servis_komut baslat;; 2) servis_komut durdur;; 3) servis_komut yeniden;;
       4) yedek;; 5) geri_yukle;; 6) sifre;; 7) api_test;; 8) yazici_test;; 9) rapor;; 10) bulut_kur;;
-      11) bash install/kurulum.sh;; 12) bash install/kaldir.sh; dizin_yoksa_cik;; 13) domain;; 14) konum;;
+      11) bash install/kurulum.sh;; 12) bash install/kaldir.sh; dizin_yoksa_cik;; 13) domain;; 14) konum;; 15) arac_kontrol;; 16) ozellestir;;
       *) echo "  Geçersiz seçim: $s"; continue;;
     esac
     bos=0; dur
   done
 }
 dizin_yoksa_cik() { [ -f "$DIZIN/servis" ] || { echo "  Program klasörü silindi, menü kapanıyor."; exit 0; }; }
-sifre() { gerek_venv; "$PY" scripts/sifre_degistir.py && { servis_var && $SUDO systemctl restart "$SERVIS" && echo "Servis yeniden başlatıldı, yeni şifre geçerli." || echo "Şifre değişti (servis kurulu değil; çalışıyorsa yeniden başlat)."; }; }
+sifre() { gerek_venv; "$PY" scripts/sifre_degistir.py || return $?; if servis_var; then $SUDO systemctl restart "$SERVIS" && echo "Servis yeniden başlatıldı, yeni şifre geçerli." || echo "Şifre değişti ama servis yeniden başlatılamadı: elle yeniden başlat ($SUDO systemctl restart $SERVIS)."; else echo "Şifre değişti (servis kurulu değil; çalışıyorsa yeniden başlat)."; fi; }
+arac_kontrol() { gerek_venv; "$PY" scripts/arac_kontrol.py "$@"; }
 api_test() { gerek_venv; "$PY" scripts/entegrasyon_deneme.py "$@"; }
 guncelle() {   # yeni sürüm var mı bakar; 'guncelle-kur' kurar (root gerekir: servisi yeniden başlatır); 'guncelle-geri-al' son güncellemeyi geri alır
   gerek_venv; case "${1:-bak}" in kur) shift; $SUDO "$PY" scripts/guncelle.py --uygula;; geri-al) $SUDO "$PY" scripts/guncelle.py --geri-al;; ac) "$PY" scripts/guncelle.py --ac;; kapat) "$PY" scripts/guncelle.py --kapat;; durum) "$PY" scripts/guncelle.py --durum;; *) "$PY" scripts/guncelle.py;; esac
@@ -120,6 +123,7 @@ rapor() {
   echo; echo "Rapor ayrıca kaydedildi: $DIZIN/$o  (şifre ve anahtar içermez)"
 }
 yeniden_baslat_sor() { [ "$1" -eq 0 ] && { if servis_var; then $SUDO systemctl restart "$SERVIS" && echo "Servis yeniden başlatıldı."; else echo "Ayar kaydedildi; servis kurulu olmadığı için yeniden başlatılmadı."; fi; }; return 0; }
+ozellestir() { gerek_venv; "$PY" scripts/ozellestir.py; yeniden_baslat_sor $?; }      # 0: bir şey değişti (servisi yeniden başlatır), 3: değişiklik yok
 konum() { gerek_venv; "$PY" scripts/konum_coz.py "$@"; yeniden_baslat_sor $?; }
 domain() { gerek_venv; "$PY" scripts/domain_bagla.py "$@"; yeniden_baslat_sor $?; }
 
@@ -131,8 +135,9 @@ case "$k" in
   yedek) yedek;; geri-yukle) geri_yukle;; sifre) sifre;; api-test) api_test "$@";; bulut-yedek-kur) bulut_kur;;
   log) if [ "${1:-}" = "-f" ]; then $SUDO journalctl -u $SERVIS -f; else $SUDO journalctl -u $SERVIS -n 100 --no-pager; fi;;
   yazici-test|yazicilar) yazici_test;; rapor) rapor;; calistir) calistir;;
-  konum) konum "$@";; domain) domain "$@";;
+  konum) konum "$@";; domain) domain "$@";; ozellestir) ozellestir;;
   guncelle) guncelle "$@";; guncelle-kur) guncelle kur;; guncelle-geri-al) guncelle geri-al;;
+  arac-kontrol) arac_kontrol "$@";;
   demo) gerek_venv; "$PY" scripts/demo_veri.py;;
   menu) menu;;
   *) sed -n 2,3p "$0";;

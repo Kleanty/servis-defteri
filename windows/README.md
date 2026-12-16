@@ -26,3 +26,9 @@ Her gece 02:00'de, her açılışta ve **birim adı (etiketi) `servisyedek` olan
 | `tests/` | Otomatik testler |
 
 Ayrıntılar: [`docs/WINDOWS.md`](docs/WINDOWS.md) · API: [`docs/ENTEGRASYON-API.md`](docs/ENTEGRASYON-API.md) · API rehberi: [`docs/API-REHBER.md`](docs/API-REHBER.md) · Alan adı: [`docs/DOMAIN-BAGLAMA.txt`](docs/DOMAIN-BAGLAMA.txt) · Yazıcı: [`docs/YAZICI.md`](docs/YAZICI.md) · Güvenlik: [`docs/GUVENLIK.md`](docs/GUVENLIK.md)
+
+## Araç kimliği koruması
+
+- **Araç kimliği plakadır** (`35 ABC 123` = `35ABC123`). Hızlı iş emri formunda kayıtlı bir plakaya farklı marka/model girilirse (ör. kayıtlı Fiat Egea, girilen Renault Clio) iş emri açılmaz; yanlış plaka başka aracın kaydına yazılmasın diye uyarı çıkar.
+- **Plaka değiştirme:** iş emri geçmişi olan aracın plakası değiştirilirken "Plakayı değiştiriyorum" kutusu işaretlenmelidir (geçmiş ve etiketteki QR yeni plakaya ait olur). Değişiklik kayıtlara yazılır.
+- **Denetim aracı:** `SERVIS-DEFTERI.bat → 16 (veya `SERVIS-DEFTERI.bat arac-kontrol`)` veritabanını yalnızca okur (hiçbir şeyi değiştirmez) ve karışma izlerini listeler: aynı/boş QR, aynı plakanın farklı yazımları, km'si geriye giden araçlar, aynı telefona bağlı birden çok müşteri vb.

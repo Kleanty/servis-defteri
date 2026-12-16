@@ -1,6 +1,6 @@
 {% extends 'base.html' %}{% block content %}
 <div class="mx-auto" style="max-width:32rem">
-<h4 class="mb-2">📱 Bu cihaza ad ver</h4>
+<h2 class="h4 mb-2">📱 Bu cihaza ad ver</h2>
 <p class="small-muted">Kayıtlarda “hangi cihaz yaptı” görünsün diye. Bu soru bu cihazda yalnızca bir kez sorulur. Aynı adı birden çok cihaza verebilirsin.</p>
 <form method="post" action="{{url_for('cihaz_adi_kaydet')}}" autocomplete="off" data-dogrula>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="geri" value="{{geri}}">

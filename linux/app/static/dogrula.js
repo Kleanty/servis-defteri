@@ -32,7 +32,7 @@
       return PLAKA.test(t)?'':'Plaka biçimi geçersiz. Örnek: 35 ABC 123. Özel/yabancı plakaysa kutuyu işaretle.';
     },
     km:function(el,v){
-      var d=v.replace(/\D/g,''); if(!d) return 'Giriş KM yazılmalı.';
+      var d=v.replace(/\D/g,''); if(!d) return el.hasAttribute('required')?'Giriş KM yazılmalı.':'';   // boş: yalnız alan zorunluysa hata (iş emrinde km zaten boşsa boş kalabilir)
       if(/[^0-9.\s]/.test(v)) return 'KM yalnız rakam olmalı (örn. 185.000).';
       return String(parseInt(d,10)).length>7?'Giriş KM çok büyük görünüyor, kontrol et.':'';
     },

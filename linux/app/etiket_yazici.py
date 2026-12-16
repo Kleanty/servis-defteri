@@ -456,11 +456,8 @@ def tspl_numara(numara):
     return kom
 
 
-def numara_bas(numara, adet=1):
-    """Numara etiketini yazdır. (ok, mesaj) döner. Çift dokunuş denetimi etiket_bas ile aynı."""
-    try: komut = tspl_numara(numara)
-    except ValueError as e: return False, str(e)
-    anahtar = 'numara:' + re.sub(r'\D', '', str(numara))
+def _cift_dokunus_gonder(anahtar, komut, adet, ad):
+    """Komutu yazıcıya yollar; aynı içeriğin 3 sn içinde ikinci kez basılmasını engeller. (ok, mesaj) döner."""
     simdi = time.monotonic()
     with _cift_kilit:
         for k in [k for k, v in _son_gonderim.items() if simdi - v > 60]: del _son_gonderim[k]
@@ -469,12 +466,142 @@ def numara_bas(numara, adet=1):
         onceki = _son_gonderim.get(anahtar); _son_gonderim[anahtar] = simdi
     try: ok, mesaj = gonder(tspl_bayt(komut, adet))
     except Exception as e:                    # noqa: BLE001
-        ok, mesaj = False, None; log.exception('Numara etiketi hazırlanamadı: %r', e)
+        ok, mesaj = False, None; log.exception('%s etiketi hazırlanamadı: %r', ad, e)
     if not ok:
         with _cift_kilit:
             if onceki is None: _son_gonderim.pop(anahtar, None)
             else: _son_gonderim[anahtar] = onceki
     return (ok, mesaj) if mesaj else (False, 'Etiket hazırlanamadı (iç hata). Kayıtlar data/uygulama.log dosyasında.')
+
+
+def numara_bas(numara, adet=1):
+    """Numara etiketini yazdır. (ok, mesaj) döner. Çift dokunuş denetimi etiket_bas ile aynı."""
+    try: komut = tspl_numara(numara)
+    except ValueError as e: return False, str(e)
+    return _cift_dokunus_gonder('numara:' + re.sub(r'\D', '', str(numara)), komut, adet, 'Numara')
+
+
+# ----------------------------------------------------------------- serbest yazı etiketi (QR Çıkar > Yazı sekmesi)
+YAZI_MAX_SATIR = 3
+YAZI_MAX_KARAKTER = 40                       # bir satıra yazılabilecek en çok karakter (yazılandan sonra boyuta sığıp sığmadığına bakılır)
+YAZI_BOYUTLAR = {'kucuk': ('2', 1), 'orta': ('4', 1), 'buyuk': ('5', 1)}      # yazıcının kendi yazı tipi ve katı
+_YAZI_OTO = (('5', 2), ('5', 1), ('4', 1), ('3', 1), ('2', 1), ('1', 1))      # "otomatik": sığan EN BÜYÜK boyut
+_YAZI_KENAR = 8                                                                  # her kenarda 1 mm boşluk
+_YAZI_ARA = 6
+
+
+def _yazi_ascii(s):
+    """Yazıcı Türkçe harfleri basamaz: ç→C, ş→S… Büyük harfe çevrilir. Tırnak ve ters bölü komutu bozacağından atılır."""
+    s = str(s or '').translate(_TR).upper()
+    return ' '.join(re.sub(r'[^A-Z0-9 .,:;!?/+()\-_@#%&=*]', '', s).split())
+
+
+def _yazi_sigar(satirlar, font, m):
+    cw, ch = _FONT[font][0] * m, _FONT[font][1] * m
+    gen = (ETIKET_W_MM * NOKTA_MM - 2 * _YAZI_KENAR) // cw
+    yuk = ETIKET_H_MM * NOKTA_MM - 2 * _YAZI_KENAR
+    return max(len(t) for t in satirlar) <= gen and len(satirlar) * ch + (len(satirlar) - 1) * _YAZI_ARA <= yuk, gen
+
+
+def yazi_duzenle(satirlar, boyut='otomatik'):
+    """(temiz satırlar, font, kat) döner; geçersizse ValueError (kullanıcıya gösterilecek Türkçe mesajla)."""
+    temiz = [_yazi_ascii(x) for x in (satirlar or [])]
+    temiz = [x for x in temiz if x]
+    if not temiz: raise ValueError('Etikete basılacak bir yazı yaz.')
+    if len(temiz) > YAZI_MAX_SATIR: raise ValueError(f'En çok {YAZI_MAX_SATIR} satır yazabilirsin.')
+    if max(len(x) for x in temiz) > YAZI_MAX_KARAKTER: raise ValueError(f'Bir satıra en çok {YAZI_MAX_KARAKTER} karakter yazılabilir.')
+    if boyut == 'otomatik':
+        for font, m in _YAZI_OTO:
+            if _yazi_sigar(temiz, font, m)[0]: return temiz, font, m
+        raise ValueError('Yazı en küçük boyuta bile sığmıyor; satırları kısalt veya böl.')
+    if boyut not in YAZI_BOYUTLAR: raise ValueError('Geçersiz boyut.')
+    font, m = YAZI_BOYUTLAR[boyut]
+    ok, gen = _yazi_sigar(temiz, font, m)
+    if not ok:
+        raise ValueError(f'Bu boyutta bir satıra en çok {gen} karakter sığar (en uzun satır {max(len(x) for x in temiz)}). Boyutu küçült ya da "Otomatik" seç.')
+    return temiz, font, m
+
+
+def tspl_yazi(satirlar, boyut='otomatik'):
+    """Serbest yazı etiketinin TSPL komutları (58 x 40 mm, yatay ve dikey ortalı, QR yok)."""
+    temiz, font, m = yazi_duzenle(satirlar, boyut)
+    W, H = ETIKET_W_MM * NOKTA_MM, ETIKET_H_MM * NOKTA_MM
+    xo, yo = numara_ofset()                                   # QR etiketinden bağımsız, yalnız-yazı etiketlerinin kayması
+    cw, ch = _FONT[font][0] * m, _FONT[font][1] * m
+    kom = [f'SIZE {ETIKET_W_MM} mm,{ETIKET_H_MM} mm', f'GAP {min(max(_env_int("ETIKET_GAP_MM", 3), 0), 20)} mm,0 mm',
+           f'DIRECTION {_env_int("ETIKET_YON", 1)}', 'REFERENCE 0,0',
+           f'DENSITY {min(max(_env_int("ETIKET_YOGUNLUK", 8), 1), 15)}', 'SPEED 4', 'CLS']
+    y = max((H - (len(temiz) * ch + (len(temiz) - 1) * _YAZI_ARA)) // 2, 4)
+    kalin = (0, m) if font in ('4', '5') else (0,)             # büyük yazıda 1-2 nokta kaydırıp tekrar: sahte kalın (küçükte harfler birleşir)
+    for t in temiz:
+        x = max((W - len(t) * cw) // 2, 0) + xo
+        for kayma in kalin: kom.append(f'TEXT {x + kayma},{y + yo},"{font}",0,{m},{m},"{t}"')
+        y += ch + _YAZI_ARA
+    return kom
+
+
+def yazi_bas(satirlar, boyut='otomatik', adet=1):
+    """Serbest yazı etiketini yazdır. (ok, mesaj) döner. İçerik günlüğe/belleğe düz yazılmaz (anahtar özetlenir)."""
+    try: komut = tspl_yazi(satirlar, boyut)
+    except ValueError as e: return False, str(e)
+    import hashlib
+    ozet = hashlib.sha256('\n'.join(komut[7:]).encode()).hexdigest()[:16]
+    return _cift_dokunus_gonder('yazi:' + ozet, komut, adet, 'Yazı')
+
+
+# ----------------------------------------------------------------- IBAN etiketi (QR Çıkar > Yazı > IBAN)
+IBAN_AD_MAX = 30
+
+
+def iban_duzenle(iban):
+    """IBAN'ı boşluksuz büyük harfe çevirir ve doğrular (yalnız TR: 'TR' + 24 rakam, mod 97 sağlaması). Geçersizse ValueError."""
+    t = re.sub(r'\s', '', str(iban or '')).upper()
+    if not t: raise ValueError('IBAN yaz.')
+    if not re.fullmatch(r'[A-Z0-9]+', t): raise ValueError('IBAN yalnızca harf ve rakam içerebilir (boşluk serbest).')
+    if not t.startswith('TR'): raise ValueError('Türkiye IBAN\'ı TR ile başlamalı.')
+    if len(t) != 26 or not t[2:].isdigit(): raise ValueError(f'IBAN "TR" + 24 rakam olmalı (26 karakter); şu an {len(t)} karakter.')
+    if int(''.join(str(int(c, 36)) for c in t[4:] + t[:4])) % 97 != 1:
+        raise ValueError('IBAN doğrulama sağlaması tutmuyor: bir hane yanlış yazılmış olabilir. Tekrar kontrol et.')
+    return t
+
+
+def _iban_satirlari(t):
+    """Tek satır: TR33 0006 1005 1978 6457 8413 26 (32 karakter, 4'lü gruplar; font 2'de 384 nokta = etiket genişliğine sığar)."""
+    g = [t[:4]] + [t[i:i + 4] for i in range(4, 26, 4)]
+    return (' '.join(g),)
+
+
+def tspl_iban(iban, ad=''):
+    """İsteğe bağlı ad-soyad satırı + tek satır IBAN; 58 x 40 mm, ortalı, QR yok."""
+    t = iban_duzenle(iban)
+    ad = _yazi_ascii(ad)
+    if len(ad) > IBAN_AD_MAX: raise ValueError(f'Ad soyad en çok {IBAN_AD_MAX} karakter olabilir.')
+    W, H = ETIKET_W_MM * NOKTA_MM, ETIKET_H_MM * NOKTA_MM
+    xo, yo = numara_ofset()
+    satirlar = []                                              # (yazı, font, ...)
+    if ad: satirlar.append((ad, '4' if len(ad) <= 18 else '3' if len(ad) <= 28 else '2'))
+    satirlar += [(x, '2') for x in _iban_satirlari(t)]                 # tek satır: 32 karakter ancak font 2 ile sığar
+    kom = [f'SIZE {ETIKET_W_MM} mm,{ETIKET_H_MM} mm', f'GAP {min(max(_env_int("ETIKET_GAP_MM", 3), 0), 20)} mm,0 mm',
+           f'DIRECTION {_env_int("ETIKET_YON", 1)}', 'REFERENCE 0,0',
+           f'DENSITY {min(max(_env_int("ETIKET_YOGUNLUK", 8), 1), 15)}', 'SPEED 4', 'CLS']
+    ara_ad = 18                                                # ad ile IBAN arası biraz daha açık
+    toplam = sum(_FONT[f][1] for _, f in satirlar) + _YAZI_ARA * (len(satirlar) - 1) + (ara_ad - _YAZI_ARA if ad else 0)
+    y = max((H - toplam) // 2, 4)
+    for i, (txt, f) in enumerate(satirlar):
+        cw, ch = _FONT[f]
+        x = max((W - len(txt) * cw) // 2, 0) + xo
+        for kayma in ((0, 1) if f in ('2', '4') else (0,)): kom.append(f'TEXT {x + kayma},{y + yo},"{f}",0,1,1,"{txt}"')
+        y += ch + (ara_ad if (ad and i == 0) else _YAZI_ARA)
+    return kom
+
+
+def iban_bas(iban, ad='', adet=1):
+    """IBAN etiketini yazdır. (ok, mesaj) döner. İçerik günlüğe düz yazılmaz."""
+    try: komut = tspl_iban(iban, ad)
+    except ValueError as e: return False, str(e)
+    import hashlib
+    ozet = hashlib.sha256('\n'.join(komut[7:]).encode()).hexdigest()[:16]
+    return _cift_dokunus_gonder('iban:' + ozet, komut, adet, 'IBAN')
 
 
 # ----------------------------------------------------------------- önizleme (yaklaşık; gerçek yazı tipleri biraz farklıdır)

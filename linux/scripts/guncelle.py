@@ -277,8 +277,10 @@ def baslat():
 
 def saglik_bekle(saniye=90):
     """Yeni sürüm /saglik adresine 200 dönene kadar bekler."""
-    port = (os.environ.get('DINLE_PORT') or '5000').strip()
-    url = 'http://127.0.0.1:%s/saglik' % port
+    port = (os.environ.get('DINLE_PORT') or os.environ.get('PORT') or '5000').strip()     # uygulamayla (config.port_oku) aynı öncelik
+    adres = (os.environ.get('DINLE_ADRES') or '127.0.0.1').strip()
+    if adres in ('', '0.0.0.0', '::'): adres = '127.0.0.1'                                  # her arayüzde dinleyen uygulamaya yerelden bakılır
+    url = 'http://%s:%s/saglik' % ('[%s]' % adres if ':' in adres else adres, port)
     bitis = time.time() + saniye
     while time.time() < bitis:
         try:

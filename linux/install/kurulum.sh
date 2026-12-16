@@ -81,7 +81,7 @@ EKSIK=()
 command -v python3 >/dev/null || EKSIK+=(python3)
 python3 -c 'import venv, ensurepip' >/dev/null 2>&1 || EKSIK+=(python3-venv)
 command -v crontab >/dev/null || EKSIK+=(cron)      # systemd zamanlayıcı kurulamazsa yedek için yedek yol
-ldconfig -p 2>/dev/null | grep -q 'libusb-1.0' || EKSIK+=(libusb-1.0-0)
+PATH="$PATH:/sbin:/usr/sbin" ldconfig -p 2>/dev/null | grep -q 'libusb-1.0' || EKSIK+=(libusb-1.0-0)
 if [ ${#EKSIK[@]} -gt 0 ]; then
   yaz "     Eksik paketler: ${EKSIK[*]}"
   if command -v apt-get >/dev/null && onay "     Şimdi kurayım mı? (sudo şifresi sorulabilir)"; then
@@ -101,9 +101,9 @@ if ! venv/bin/pip install --disable-pip-version-check -r requirements.txt -c con
   yaz "     İlk deneme başarısız, 3 sn sonra tekrar deneniyor (ayrıntı: data/kurulum-pip.log)..."; tail -n 6 "$PIPLOG" | tee -a "$LOG"; sleep 3
   venv/bin/pip install --disable-pip-version-check -r requirements.txt -c constraints.txt >>"$PIPLOG" 2>&1
 fi
-venv/bin/python -c "import flask, waitress, qrcode, PIL" >>"$PIPLOG" 2>&1 || { ADIM="2/4  Paket doğrulaması (flask/waitress/qrcode/PIL yüklenemedi)"; exit 1; }
+venv/bin/python -c "import flask, waitress, qrcode, PIL" >>"$PIPLOG" 2>&1 || { ADIM="2/6  Paket doğrulaması (flask/waitress/qrcode/PIL yüklenemedi)"; exit 1; }
 
-adim "3/6  Ayarlar (.env), işletme bilgileri, API anahtarı, ilk şifre"
+adim "3/6  Ayarlar (.env), işletme adı, API anahtarı, ilk şifre"
 YENI_ENV=0
 [ -f .env ] && chmod 600 .env            # eskiden kalan .env geniş izinli olsa da kapat
 if [ ! -f .env ]; then cp .env.example .env; chmod 600 .env; YENI_ENV=1; yaz "     .env oluşturuldu"; else yaz "     .env zaten var, dokunulmadı"; fi
@@ -113,24 +113,32 @@ import re, sys
 k, v = sys.argv[1], ' '.join(sys.argv[2].split())
 s = open('.env', encoding='utf-8').read()
 kalip = re.compile(r'(?m)^[ \t]*' + re.escape(k) + r'[ \t]*=.*$')
+if "'" in v and '"' not in v and '\\' not in v: v = '"' + v + '"'      # kesme işareti: systemd EnvironmentFile için çift tırnak
 s = kalip.sub(lambda m: k + '=' + v, s, count=1) if kalip.search(s) else s.rstrip('\n') + '\n' + k + '=' + v + '\n'
 open('.env', 'w', encoding='utf-8').write(s)
 PY
 }
-if [ "$YENI_ENV" = 1 ] && [ "$EVET" != 1 ] && [ -t 0 ]; then
-  echo "   İşletme bilgileri (vitrin sayfası ve etiket için; boş bırakıp Enter ile geçebilirsin, sonra nano .env ile değiştirirsin):"
+ISL_AD="$(venv/bin/python -I -c 'import sys; sys.path.insert(0, "scripts"); from _ortam import ISLETME, env_oku; print(env_oku("ISLETME_ADI", None, ISLETME))')"
+if [ -z "$ISL_AD" ] && [ "$EVET" != 1 ] && [ -t 0 ]; then
+  echo "   İşletme adı ve konum (vitrin sayfası ve etiket için). Telefon, adres, saatler, hizmet kartları gibi diğer bilgileri sonra ./servis ozellestir ile girersin."
   echo "   Google Haritalar linki: işletmeni Haritalar'da aç > Paylaş > Bağlantıyı kopyala; aşağıya yapıştır (işletme adı ve harita buradan alınır; boş bırakılabilir)."
   venv/bin/python scripts/konum_coz.py --kurulum || true
-  v=""; if [ "$(venv/bin/python -I -c 'import sys; sys.path.insert(0, "scripts"); from _ortam import env_oku; print(env_oku("ISLETME_ADI"))')" = "Servis Defteri" ]; then v="$(sor 'İşletme adı')"; echo; fi
-  if [ -n "${v// /}" ]; then env_yaz ISLETME_ADI "$v"; env_yaz ETIKET_BASLIK "$(venv/bin/python -I -c 'import sys; print(sys.argv[1].strip().upper()[:18])' "$v")"; fi
-  v="$(sor 'Telefon')"; echo; if [ -n "${v// /}" ]; then env_yaz ISLETME_TEL "$v"; fi
-  v="$(sor 'Adres')"; echo; if [ -n "${v// /}" ]; then env_yaz ISLETME_ADRES "$v"; fi
-  v="$(sor 'Instagram (isteğe bağlı: @kullanici veya adres)')"; echo; v="${v// /}"; v="${v#@}"
-  case "$v" in
-    "") ;;
-    http://*|https://*) env_yaz ISLETME_INSTAGRAM "$v" ;;
-    *) if [[ "$v" =~ ^[A-Za-z0-9._]{1,30}$ ]]; then env_yaz ISLETME_INSTAGRAM "https://www.instagram.com/$v"; else yaz "     Instagram yazımı anlaşılamadı, atlandı (sonra .env dosyasından ekleyebilirsin)"; fi ;;
-  esac
+  ISL_AD="$(venv/bin/python -I -c 'import sys; sys.path.insert(0, "scripts"); from _ortam import ISLETME, env_oku; print(env_oku("ISLETME_ADI", None, ISLETME))')"
+  for _d in 1 2 3; do
+    [ -n "$ISL_AD" ] && break
+    v="$(sor 'İşletme adı (zorunlu)')"; echo
+    if [ -n "${v// /}" ]; then venv/bin/python -I - "$v" <<'PY'
+import sys
+sys.path.insert(0, 'scripts')
+from _ortam import ISLETME, env_yaz
+ad = ' '.join(sys.argv[1].split())
+env_yaz('ISLETME_ADI', ad, None, ISLETME)
+env_yaz('ETIKET_BASLIK', ad.replace('i', 'İ').replace('ı', 'I').upper()[:18], None, ISLETME)
+PY
+      ISL_AD="$v"
+    fi
+  done
+  [ -n "$ISL_AD" ] || yaz "     İşletme adı girilmedi; sonra ./servis ozellestir ile girebilirsin"
 fi
 
 # Sürekli güncel kalma (E/h): GitHub'dan gece güncelleme. Daha önce karar verilmişse (.env'de GUNCELLEME_DEPO satırı) sorulmaz.
@@ -206,6 +214,17 @@ uret servis-defteri-guncelle.service servis-defteri-guncelle.service
 uret servis-defteri-guncelle.timer servis-defteri-guncelle.timer
 
 # ---- 5/6  Sunucu olarak kur: tek sudo bloğu (servis, açılışta başlatma, uyku kapatma, saat senkronu, USB yazıcı izni, yedek zamanlayıcısı)
+# Port seçimi: .env'deki port (yoksa 5000) başka bir programda doluysa boş bir port seçilip .env'e yazılır.
+# Eski kopyanın kendi portunu tuttuğu yeniden kurulumda önce o durdurulur (aşağıda kurulum onaylanmazsa geri başlatılır).
+SERVIS_DURDURULDU=0
+if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet servis-defteri.service 2>/dev/null; then
+  if $SUDO systemctl stop servis-defteri.service 2>/dev/null; then SERVIS_DURDURULDU=1; fi
+fi
+if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet servis-defteri.service 2>/dev/null; then
+  yaz "     UYARI: çalışan servis durdurulamadı; port seçimi atlandı (mevcut port korunur)."      # kendi portunu 'dolu' sanıp yanlış porta geçmesin
+else
+  venv/bin/python scripts/port_sec.py >/dev/null || yaz "     UYARI: port seçilemedi; .env'deki/varsayılan port kullanılacak."
+fi
 adim "5/6  Servisi kur, açılışta başlat, bilgisayarı sunucu olarak ayarla (sudo)"
 BASARISIZ=0; SERVIS_KURULDU=0; TIMER_KURULDU=0; SERVIS_ATLANDI=0
 if onay "     Şimdi yapayım mı? (sudo şifresi bir kez sorulur)"; then
@@ -268,6 +287,7 @@ else
        sudo cp $DIZIN/install/99-etiket.rules $DIZIN/install/99-servis-usb-yedek.rules /etc/udev/rules.d/ && sudo udevadm control --reload-rules && sudo udevadm trigger
 ATLA
   SERVIS_ATLANDI=1
+  [ "$SERVIS_DURDURULDU" = 1 ] && $SUDO systemctl start servis-defteri.service 2>/dev/null     # eski kopya portu bırakmak için durdurulmuştu: geri başlat
   yaz "     !!  SERVİS KURULMADI: uygulama bu hâliyle kendiliğinden çalışmaz (açılışta başlamaz, ./servis baslat çalışmaz)."
   yaz "         Kurmak için ./servis kur komutunu tekrar çalıştır ve bu adımda E yaz. Yalnızca denemek için: ./servis calistir"
 fi

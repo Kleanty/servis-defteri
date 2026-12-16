@@ -26,7 +26,7 @@ public class Ornek {
                 if (kod == 429) { Thread.sleep(1000L * yanit.headers().firstValue("Retry-After").map(Integer::parseInt).orElse(300)); continue; }
                 if (kod >= 500 || (kod == 409 && yanit.body().contains("\"CONFLICT\""))) { Thread.sleep(1000L << n); continue; }   // gecici: ayni kayit_no ile tekrar
                 System.out.println(kod + " " + yanit.body());                // 200 eslesti/tekrar, 202 incelemeye alindi
-                return;                                                      // 401/422/409(IDEMPOTENCY_CONFLICT): duzeltmeden tekrar denemeyin
+                return;                                                      // 401/422/409 haric (CONFLICT hariç): duzeltmeden tekrar denemeyin
             } catch (java.io.IOException e) { Thread.sleep(1000L << n); }     // ag hatasi: tekrar dene
         }
         System.out.println("ulasilamadi");

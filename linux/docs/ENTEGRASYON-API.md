@@ -4,11 +4,12 @@ Dış sistemin (ör. muhasebe programı) gönderdiği kaydı, ustanın Servis De
 **Adım adım rehber (kurulum, gerçek senaryolar, hata yönetimi, örnek kodlar):** `API-REHBER.md` / `Servis-Defteri-API-Rehber.pdf`
 Tam belge: `Servis-Defteri-Entegrasyon-API.pdf` (örnek kodlarla) · makine-okunur: `openapi.yaml` · örnekler: `ornekler/`
 
-- `POST https://alanadiniz.com/api/v1/is-emirleri` · `GET /api/v1/saglik`
+- `POST https://alanadiniz.com/api/v1/is-emirleri` (deneme için `?dene=1`: hiçbir şey yazılmaz) · `GET /api/v1/saglik` · `GET /api/v1/kayitlar/<kayit_no>` · `GET /api/v1/durum`
 - Kimlik: `Authorization: Bearer <ENTEGRASYON_API_ANAHTARI>` · yalnızca HTTPS · isteğe anlamlı bir `User-Agent` ekle (boş/varsayılan kimlikler Cloudflare'de **403** ile kesilebilir)
-- Zorunlu alan: `plaka`. İsteğe bağlı: `kayit_no`, `km`, `marka`, `model`, `musteri_ad`, `telefon`, `eposta`, `adres`, `yapilan_islem`, `durum`, `gelis_zamani`, `gidis_zamani`, `not` (eski örneklerdeki `notlar` adı da kabul edilir)
-- `yapilan_islem`: karşı sistem son karar → mevcut "Yapılan işlem"in yerine yazılır, eski metin nota "Önceki işlem: …" olarak saklanır. "Ne yapılacak?" (geliş nedeni) alanına dokunulmaz.
-- Müşteri/araç alanları yalnızca boşsa tamamlanır. `durum` gelirse uygulanır (Tamamlandı → gidiş zamanı yazılır).
+- Zorunlu alan: `plaka`. İsteğe bağlı: `kayit_no`, `km`, `marka`, `model`, `musteri_ad`, `telefon`, `eposta`, `adres`, `yapilan_islem`, `durum`, `gelis_zamani`, `gidis_zamani`, `not`, `ziyaret_no`, `belge_turu`, `belge_durumu` (aktif/iptal/iade), `belge_tarihi`, `belge_surumu`, `kalemler` (eski örneklerdeki `notlar` adı da kabul edilir)
+- `yapilan_islem`: karşı sistem son karar → mevcut "İşlemler"in yerine yazılır, ustanın yazdığı eski metin saklanmaz (nota da yazılmaz). Uygulamada tek iş alanı vardır ("İşlemler"; eski "geliş nedeni" alanı kalktı, API onu ne okur ne yazar).
+- Aynı `kayit_no` farklı içerikle gelirse (düzeltme) bağlı iş emri **güncellenir** (200 `durum:"guncellendi"`, 409 yok); plaka değiştiyse 202 ile usta onayına düşer. Düşük `belge_surumu` uygulanmaz. Kapanmış (Tamamlandı) iş emri API ile yeniden açılmaz.
+- `marka`/`model` API'den ne geliyorsa onunla güncellenir (eski değer iş emri notuna yazılır). Müşteri alanları yalnızca boşsa tamamlanır. `ziyaret_no` aynı ziyaretin belgelerini aynı iş emrinde toplar; belgeler iş emri sayfasında **Muhasebe belgeleri** bölümünde görünür. `durum` gelirse uygulanır (Tamamlandı → gidiş zamanı yazılır).
 - Eşleşme güvenli değilse (plaka kayıtsız / açık iş emri yok / birden fazla açık / km uyuşmuyor / iş emri çok eski) → `202`, kayıt üst menüdeki **🔗 Dış sistem** düğmesindeki **Karar bekleyen** sekmesine düşer. Reddedilen (kabul edilmeyen) istekler aynı sayfada **Reddedilen** sekmesinde görünür; telefon, adres ve e-posta gizlenir, bilinmeyen alanlar saklanmaz.
 
 ## .env ayarları
@@ -17,5 +18,5 @@ Tam belge: `Servis-Defteri-Entegrasyon-API.pdf` (örnek kodlarla) · makine-okun
 Not: HTTPS denetimi `X-Forwarded-Proto` başlığını yalnızca `.env` içindeki `TRUSTED_PROXY_IPS` ile açıkça güvenilen bir vekilden gelen istekte dikkate alır. Aynı bilgisayardaki vekil (Cloudflare Tunnel vb.) varsayılan olarak güvenilir; vekil ayrı makinedeyse iç IP/CIDR adresini bu ayara ekle. Doğrudan HTTP erişimini üretimde açma.
 
 ## Test
-`venv/bin/python scripts/entegrasyon_deneme.py` — demo kayıtlarla 17 senaryo, nerede hata olduğunu söyler (`--temizle` demo kayıtları siler, `--internet --hafif` alan adı üzerinden bağlantı/güvenlik kontrolü yapar). Dışarıdan 403 gelirse sebep uygulama değil Cloudflare'dir (Security → Events).
+`venv/bin/python scripts/entegrasyon_deneme.py` — demo kayıtlarla 26 senaryo, nerede hata olduğunu söyler (`--temizle` demo kayıtları siler, `--internet --hafif` alan adı üzerinden bağlantı/güvenlik kontrolü yapar). Dışarıdan 403 gelirse sebep uygulama değil Cloudflare'dir (Security → Events).
 Başka bir bilgisayardan tek kayıt göndermek için: `tools/disaridan_gonder.py`.

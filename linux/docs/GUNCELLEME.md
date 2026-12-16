@@ -4,7 +4,7 @@ Amaç: tek bir GitHub deposundan yayınladığın yeni sürümün, kurduğun bü
 
 ## Mantık (SCM/Git gibi, ama dükkanda Git gerekmez)
 - **Kod** tek yerde: GitHub deposu. Dükkanlara özel kod kopyası **yok**.
-- **Dükkana özel her şey** iki yerde: `data/` (veritabanı, şifre özeti, yedekler) ve `.env` (işletme adı, telefon, port, API anahtarı…). Güncelleme bunlara dokunmaz.
+- **Dükkana özel her şey** iki yerde: `data/` (veritabanı, şifre özeti, yedekler) ve `.env` (port, API anahtarı, güncelleme ayarı…); işletme adı, telefon vb. `data/isletme.env` içindedir (yani `data/` ile birlikte korunur). Güncelleme bunlara dokunmaz.
 - Yeni sürüm yayınlamak = GitHub'da **Release** oluşturmak (etiket `v1.2.0`). Dükkanlar her gece 03:30 civarı bakar, yeni sürüm varsa kurar.
 
 ## Dükkanda ne olur (otomatik)

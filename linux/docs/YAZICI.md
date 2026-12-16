@@ -20,19 +20,24 @@ Yazıcı kapalı, kapak açık ya da kâğıt bitmişse uygulama donmaz; 8 saniy
 ## Başka bir yazıcı kullanıyorsan
 `lsusb` çıktısındaki `xxxx:yyyy` kimliğini `.env` içine `ETIKET_USB_ID=xxxx:yyyy` olarak yaz. Yazıcı TSPL konuşmuyorsa (yalnızca ESC/POS ya da ZPL) etiket çıkmaz.
 
-## Ayar (`.env`)
+## Ayar (`.env`; yalnızca `ETIKET_BASLIK` Özelleştir menüsünden değişir)
 | Değişken | Anlamı | Varsayılan |
 |---|---|---|
 | `ETIKET_BASLIK` | Etikette yazan ad (en fazla 18 karakter, Türkçe harfler ASCII'ye çevrilir; ilk kelime üst satıra, kalanı alta) | `SERVIS DEFTERI` |
 | `ETIKET_X_OFFSET` | Sağa(+)/sola(−) kaydırma, nokta (8 nokta = 1 mm) | `24` (3 mm sağa) |
 | `ETIKET_Y_OFFSET` | Aşağı(+)/yukarı(−) kaydırma, nokta | `0` (eksi = yukarı, 8 nokta = 1 mm) |
-| `NUMARA_X_OFFSET` | Yalnız **Numara etiketi** için sağa(+)/sola(−) kaydırma, nokta | `-4` (0,5 mm sola) |
-| `NUMARA_Y_OFFSET` | Yalnız Numara etiketi için aşağı(+)/yukarı(−) kaydırma, nokta | `-9` (yaklaşık 1 mm yukarı) |
+| `NUMARA_X_OFFSET` | Yalnız **Numara** ve **Yazı** etiketleri için sağa(+)/sola(−) kaydırma, nokta | `-4` (0,5 mm sola) |
+| `NUMARA_Y_OFFSET` | Yalnız Numara ve Yazı etiketleri için aşağı(+)/yukarı(−) kaydırma, nokta | `-9` (yaklaşık 1 mm yukarı) |
 | `ETIKET_YON` | `DIRECTION` 0 veya 1 (etiket ters çıkarsa değiştir) | `1` |
 | `ETIKET_GAP_MM` | Etiketler arası boşluk | `3` |
 | `ETIKET_YOGUNLUK` | Koyuluk 1–15 | `8` |
 | `ETIKET_USB_ID` | Yazıcının USB kimliği | `2d37:82c5` |
 | `ETIKET_AYGIT` | Elle aygıt yolu (USB yolu devre dışı kalır) | otomatik |
+
+### QR Çıkar > Yazı sekmesi
+Serbest yazılı etiket (ör. KIRILGAN, DOKUNMA, tarih, IBAN): en çok 3 satır, boyut Otomatik / Küçük / Orta / Büyük, canlı önizleme. Yazı kaydedilmez ve günlüğe yazılmaz (günlüğe yalnız satır sayısı gider). Yazıcı Türkçe harf basamadığı için ç→C, ş→S, ğ→G… çevrilir; yalnız harf, rakam ve `. , : ; ! ? / + ( ) - _ @ # % & = *` basılır. Otomatik boyut, yazının sığdığı en büyük boyutu seçer.
+
+**IBAN kipi:** Ad Soyad (isteğe bağlı) + IBAN. IBAN yalnız Türkiye (TR + 24 rakam) ve mod 97 sağlamasıyla doğrulanır; yanlış IBAN basılmaz. Etikette üstte ad, altta IBAN tek satır (`TR33 0006 1005 1978 6457 8413 26`) 2,5 mm'lik kalın harflerle basılır. Ad, IBAN ve günlük: hiçbiri kaydedilmez.
 
 Varsayılan kaydırma XP-470B + 58×40 mm rulo için ayarlanmıştır. Kendi yazıcında etiket kayık çıkarsa önce `ETIKET_X_OFFSET` ve `ETIKET_Y_OFFSET` değerlerini değiştir.
 Plaka uzun ya da yabancıysa yazı tipi otomatik küçülür, etiketten taşmaz.

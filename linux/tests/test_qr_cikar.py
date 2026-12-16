@@ -186,10 +186,10 @@ class QrCikar(unittest.TestCase):
         self.assertIn("https://www.instagram.com/test.servis", html)
         self.assertIn("Teslim öncesi kontrol", html)
         self.assertIn("Araç teslim edilmeden önce yapılan işlemler tekrar kontrol edilir.", html)
-        if 'id="yorumlar"' in html:        # Instagram bölümü Google yorumlarının üstünde
-            self.assertLess(html.index('id="instagram"'), html.index('id="yorumlar"'))
-        if 'id="iletisim"' in html:        # ve iletişim/konumun altında
+        if 'id="iletisim"' in html:        # Instagram bölümü iletişim/konumun altında (sayfanın sonunda)
             self.assertGreater(html.index('id="instagram"'), html.index('id="iletisim"'))
+        if 'id="yorumlar"' in html and 'id="iletisim"' in html:      # Google yorumları iletişimden önce
+            self.assertLess(html.index('id="yorumlar"'), html.index('id="iletisim"'))
 
 
     # ---- Numara etiketi (QR yok, kayıt yok)
@@ -259,6 +259,141 @@ class QrCikar(unittest.TestCase):
         html = self.client.get("/qr-cikar").get_data(as_text=True)
         for parca in ('id="sk-no"', 'id="no-giris"', "/qr-cikar/numara/yazdir", "Numara kaydedilmez"):
             self.assertIn(parca, html)
+
+
+    # ---- Yazı sekmesi (serbest yazı etiketi)
+    def test_yazi_duzenle_kurallari(self):
+        EY = self.application.EY
+        self.assertEqual(EY.yazi_duzenle(["Kırılgan"]), (["KIRILGAN"], "5", 1))                 # Türkçe harf ASCII'ye, büyük harfe
+        self.assertEqual(EY.yazi_duzenle(["dokunma"])[1:], ("5", 2))                              # kısa yazı en büyük boyutla
+        iban = "TR33 0006 1005 1978 6457 8413 26"
+        self.assertEqual(EY.yazi_duzenle(["IBAN", iban])[1:], ("2", 1))                          # uzun satır otomatik küçülür
+        self.assertEqual(EY.yazi_duzenle(['a"b\\c'])[0], ["ABC"])                                  # tırnak/ters bölü komutu bozmasın
+        for kotu, boyut in (([], "otomatik"), (["", "  "], "otomatik"), (["a", "b", "c", "d"], "otomatik"), (["x" * 41], "otomatik"),
+                            ([iban], "buyuk"), (["x"], "yok")):
+            with self.assertRaises(ValueError, msg=str((kotu, boyut))):
+                EY.yazi_duzenle(kotu, boyut)
+
+    def test_yazi_etiketi_etiket_icinde_ortali_ve_kenara_dayanmaz(self):
+        EY = self.application.EY
+        for satirlar, boyut in ((["KIRILGAN"], "otomatik"), (["IBAN", "TR33 0006 1005 1978 6457 8413 26"], "otomatik"),
+                                (["A", "B", "C"], "buyuk"), (["08.12.2026"], "orta")):
+            kom = EY.tspl_yazi(satirlar, boyut)
+            self.assertFalse([k for k in kom if k.startswith(("QRCODE", "BOX"))])
+            for k in kom:
+                if k.startswith("TEXT"):
+                    x, y = (int(v) for v in k.split(" ")[1].split(",")[:2]); self.assertGreaterEqual(x, 0); self.assertGreaterEqual(y, 0)
+            from PIL import Image
+            import io
+            im = Image.open(io.BytesIO(EY.onizleme_png(kom, EY.numara_ofset()))).convert("L")
+            kutu = im.point(lambda v: 255 if v < 128 else 0).getbbox()
+            self.assertGreaterEqual(kutu[0], 0); self.assertLessEqual(kutu[2], im.width); self.assertLessEqual(kutu[3], im.height - 4)
+
+    def test_yazi_onizleme_ve_hata_mesaji(self):
+        r = self.client.get("/qr-cikar/yazi/onizleme.png?s=KIRILGAN&boyut=otomatik")
+        self.assertEqual((r.status_code, r.mimetype), (200, "image/png"))
+        r = self.client.get("/qr-cikar/yazi/onizleme.png?s=" + "X" * 20 + "&boyut=buyuk")
+        self.assertEqual(r.status_code, 400); self.assertIn("en çok 14 karakter", r.get_data(as_text=True))
+        self.assertEqual(self.client.get("/qr-cikar/yazi/onizleme.png").status_code, 400)
+        self.assertEqual(self.application.app.test_client().get("/qr-cikar/yazi/onizleme.png?s=A").status_code, 302)
+
+    def test_yazi_yazdir_kaydetmez_gunluge_yazmaz_adeti_sinirlar(self):
+        with mock.patch.object(self.application.EY, "yazi_bas", return_value=(True, "ok")) as m:
+            r = self.client.post("/qr-cikar/yazi/yazdir", data={"s": ["IBAN", "TR33 GIZLI 1234"], "boyut": "kucuk", "adet": "99"},
+                                 headers={"X-CSRF-Token": self.csrf_token, "X-Requested-With": "fetch", "Accept": "application/json"})
+        self.assertEqual(r.status_code, 200)
+        m.assert_called_once_with(["IBAN", "TR33 GIZLI 1234"], "kucuk", adet=20)
+        with closing(sqlite3.connect(self.application.DB_PATH)) as c:
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM qr_link WHERE url LIKE '%GIZLI%' OR ad LIKE '%GIZLI%'").fetchone()[0], 0)
+        log = Path(self.application.LOG_DOSYA) if getattr(self.application, "LOG_DOSYA", None) else None
+        if log and log.exists(): self.assertNotIn("GIZLI", log.read_text(encoding="utf-8"))
+        anon = self.application.app.test_client()
+        self.assertNotEqual(anon.post("/qr-cikar/yazi/yazdir", data={"s": "A"}).status_code, 200)
+
+    def test_yazi_bas_cift_dokunusu_engeller_ve_gecersizde_gondermez(self):
+        EY = self.application.EY
+        EY._son_gonderim.clear()
+        with mock.patch.object(EY, "gonder", return_value=(True, "Gönderildi")) as g:
+            self.assertEqual(EY.yazi_bas(["KIRILGAN"], "otomatik", 1), (True, "Gönderildi"))
+            ok, mesaj = EY.yazi_bas(["KIRILGAN"], "otomatik", 1)
+            self.assertFalse(ok); self.assertIn("3 saniye", mesaj); self.assertEqual(g.call_count, 1)
+            self.assertFalse(EY.yazi_bas([""], "otomatik", 1)[0]); self.assertEqual(g.call_count, 1)
+        EY._son_gonderim.clear()
+
+    def test_sayfada_yazi_sekmesi_var(self):
+        html = self.client.get("/qr-cikar").get_data(as_text=True)
+        for parca in ('id="sk-yazi"', 'id="sek-yazi"', "/qr-cikar/yazi/", "Yazı kaydedilmez", 'data-boy="otomatik"'):
+            self.assertIn(parca, html)
+
+
+    # ---- Yazı > IBAN
+    IBAN = "TR33 0006 1005 1978 6457 8413 26"
+
+    def test_iban_duzenle_dogrulama(self):
+        EY = self.application.EY
+        self.assertEqual(EY.iban_duzenle(self.IBAN), "TR330006100519786457841326")
+        self.assertEqual(EY.iban_duzenle("tr330006100519786457841326"), "TR330006100519786457841326")      # boşluksuz, küçük harf
+        for kotu, parca in (("", "IBAN yaz"), ("TR33", "26 karakter"), ("DE89 3704 0044 0532 0130 00", "TR ile"),
+                            ("TR33 0006 1005 1978 6457 8413 27", "sağlaması"), ("TR33 0006 1005 1978 6457 84A3 26", "26 karakter"),
+                            ("TR33-0006", "harf ve rakam")):
+            with self.assertRaises(ValueError, msg=kotu) as c:
+                EY.iban_duzenle(kotu)
+            self.assertIn(parca, str(c.exception), kotu)
+
+    def test_iban_etiketi_tek_satir_ad_ustte_ve_sigar(self):
+        EY = self.application.EY
+        self.assertEqual(EY._iban_satirlari("TR330006100519786457841326"), ("TR33 0006 1005 1978 6457 8413 26",))
+        from PIL import Image
+        import io
+        for ad in ("", "Ahmet Taner", "Çok Uzun Bir Ad Soyad Yazıldı 30 K"[:30]):
+            kom = EY.tspl_iban(self.IBAN, ad)
+            yazilar = [k.split('"')[-2] for k in kom if k.startswith("TEXT")]
+            self.assertIn("TR33 0006 1005 1978 6457 8413 26", yazilar); self.assertEqual(len(set(yazilar)), 2 if ad else 1)      # çift vuruş (kalın) aynı yazıyı iki kez gönderir
+            if ad: self.assertEqual(yazilar[0], EY._yazi_ascii(ad))
+            self.assertFalse([k for k in kom if k.startswith(("QRCODE", "BOX"))])
+            im = Image.open(io.BytesIO(EY.onizleme_png(kom, EY.numara_ofset()))).convert("L")
+            kutu = im.point(lambda v: 255 if v < 128 else 0).getbbox()
+            self.assertGreaterEqual(kutu[0], 8); self.assertLessEqual(kutu[2], im.width - 8)             # kenarda 1 mm pay
+            self.assertGreaterEqual(kutu[1], 8); self.assertLessEqual(kutu[3], im.height - 8)
+        with self.assertRaises(ValueError): EY.tspl_iban(self.IBAN, "x" * 31)
+
+    def test_iban_onizleme_ve_hata(self):
+        r = self.client.get("/qr-cikar/iban/onizleme.png?ad=Ahmet+Taner&iban=" + self.IBAN.replace(" ", "+"))
+        self.assertEqual((r.status_code, r.mimetype), (200, "image/png"))
+        r = self.client.get("/qr-cikar/iban/onizleme.png?iban=TR33+0006")
+        self.assertEqual(r.status_code, 400); self.assertIn("26 karakter", r.get_data(as_text=True))
+        self.assertEqual(self.application.app.test_client().get("/qr-cikar/iban/onizleme.png?iban=x").status_code, 302)
+
+    def test_iban_yazdir_kaydetmez_gunluge_yazmaz(self):
+        with mock.patch.object(self.application.EY, "iban_bas", return_value=(True, "ok")) as m:
+            r = self.client.post("/qr-cikar/iban/yazdir", data={"iban": self.IBAN, "ad": "Ahmet Taner", "adet": "99"},
+                                 headers={"X-CSRF-Token": self.csrf_token, "X-Requested-With": "fetch", "Accept": "application/json"})
+        self.assertEqual(r.status_code, 200); m.assert_called_once_with(self.IBAN, "Ahmet Taner", adet=20)
+        with closing(sqlite3.connect(self.application.DB_PATH)) as c:
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM qr_link WHERE url LIKE '%0006%' OR ad LIKE '%TANER%'").fetchone()[0], 0)
+        log = Path(self.application.LOG_DOSYA) if getattr(self.application, "LOG_DOSYA", None) else None
+        if log and log.exists():
+            icerik = log.read_text(encoding="utf-8"); self.assertNotIn("0006", icerik); self.assertNotIn("TANER", icerik.upper())
+        r = self.client.post("/qr-cikar/iban/yazdir", data={"iban": "TR33", "adet": "1"},
+                             headers={"X-CSRF-Token": self.csrf_token, "X-Requested-With": "fetch", "Accept": "application/json"})
+        self.assertFalse(r.get_json()["ok"])
+        self.assertNotEqual(self.application.app.test_client().post("/qr-cikar/iban/yazdir", data={"iban": self.IBAN}).status_code, 200)
+
+    def test_iban_bas_gecersizde_gondermez_ve_cift_dokunusu_engeller(self):
+        EY = self.application.EY; EY._son_gonderim.clear()
+        with mock.patch.object(EY, "gonder", return_value=(True, "Gönderildi")) as g:
+            self.assertFalse(EY.iban_bas("TR33", "", 1)[0]); self.assertEqual(g.call_count, 0)
+            self.assertEqual(EY.iban_bas(self.IBAN, "Ahmet", 1), (True, "Gönderildi"))
+            ok, mesaj = EY.iban_bas(self.IBAN, "Ahmet", 1)
+            self.assertFalse(ok); self.assertIn("3 saniye", mesaj); self.assertEqual(g.call_count, 1)
+        EY._son_gonderim.clear()
+
+    def test_sayfada_iban_kipi_var_ve_chip_kalmadi(self):
+        html = self.client.get("/qr-cikar").get_data(as_text=True)
+        for parca in ('data-tur="iban"', 'id="yz-ib"', 'id="yz-ad"', "/qr-cikar/iban/"):
+            self.assertIn(parca, html)
+        for yok in ("data-yz", "KIRILGAN</button>", "Bugünün tarihi"):
+            self.assertNotIn(yok, html)
 
 
 if __name__ == "__main__":

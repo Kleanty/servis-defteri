@@ -27,17 +27,25 @@
 .qc-sek button{flex:1;border:0;background:transparent;border-radius:11px;min-height:42px;font-weight:700;color:#475569}
 .qc-sek button.qc-on{background:#fff;color:#0f172a;box-shadow:0 1px 4px rgba(15,23,42,.12)}
 .qc-onz[hidden]{display:none}
+.qc-boy{display:flex;gap:6px;margin-bottom:10px}
+.qc-boy button{flex:1;border:2px solid #cbd5e1;background:#fff;border-radius:12px;min-height:42px;font-weight:700;color:#475569}
+.qc-boy button.qc-on{background:#1e293b;border-color:#1e293b;color:#fff}
+.qc-kutu{aspect-ratio:58/40;border:1px dashed #94a3b8;border-radius:12px;display:flex;align-items:center;justify-content:center;margin-bottom:12px;overflow:hidden;background:#fff}
+.qc-kutu .qc-onz{margin:0;border:0;max-width:none;width:100%;height:100%;object-fit:contain;min-height:0}
+.qc-kutu-m{padding:10px 16px;text-align:center;font-size:.9rem;color:#64748b}
+.qc-kutu-m.dg-hata{color:#b91c1c;font-weight:600}
 .qc-no{width:100%;text-align:center;font-size:1.6rem;font-weight:800;letter-spacing:.04em}
 </style>
 <div class="qc-w pt-3">
 <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-  <h4 class="mb-0">🔳 QR Çıkar</h4>
+  <div class="d-flex align-items-center gap-2"><a class="geri-ok" href="{{url_for('dashboard')}}" aria-label="Panel" title="Panel">←</a><h2 class="h4 mb-0">🔳 QR Çıkar</h2></div>
   <span id="durum" class="qc-chip qc-bek">● Kontrol ediliyor…</span>
 </div>
 
 <div class="qc-sek" role="tablist">
   <button type="button" id="sk-link" class="qc-on" role="tab" aria-selected="true">Linkler</button>
   <button type="button" id="sk-no" role="tab" aria-selected="false">Numara</button>
+  <button type="button" id="sk-yazi" role="tab" aria-selected="false">Yazı</button>
 </div>
 <div id="sek-link">
 {% for l in linkler %}
@@ -60,7 +68,7 @@
 {% if not public_tanimli %}<div class="small text-muted mb-3">Web sitesi adresi (PUBLIC_BASE_URL) tanımlı değil; istersen sitenin adresini aşağıdan kendin ekleyebilirsin.</div>{% endif %}
 
 <div class="qc-card">
-  <h6 class="mb-2">Link ekle</h6>
+  <h3 class="h6 mb-2">Link ekle</h3>
   <form method="post" action="{{url_for('qr_cikar_ekle')}}" autocomplete="off" data-dogrula>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input class="form-control form-control-lg mb-2" name="ad" maxlength="14" data-kural="dolu" data-min="2" data-max="14" placeholder="Ad (örn. Konum)" aria-label="Etiketteki ad" required>
@@ -73,7 +81,7 @@
 
 <div id="sek-no" hidden>
   <div class="qc-card" id="no-kart">
-    <h6 class="mb-1">Numara etiketi</h6>
+    <h3 class="h6 mb-1">Numara etiketi</h3>
     <div class="small text-muted mb-2">Numarayı yaz, etiket çıksın. Numara kaydedilmez.</div>
     <input class="form-control form-control-lg qc-no mb-2" id="no-giris" type="tel" inputmode="tel" maxlength="24" placeholder="0532 111 22 33" autocomplete="off" aria-label="Telefon numarası">
     <div id="no-hata" class="small text-danger mb-2" hidden></div>
@@ -83,7 +91,33 @@
     <div class="qc-sonuc" id="no-sonuc" role="status"></div>
   </div>
 </div>
-<a class="btn btn-outline-secondary w-100" href="{{url_for('dashboard')}}">← Panele dön</a>
+<div id="sek-yazi" hidden>
+  <div class="qc-card" id="yz-kart">
+    <h3 class="h6 mb-1">Yazı etiketi</h3>
+    <div class="small text-muted mb-2" id="yz-not">En çok 3 satır yaz. Yazı kaydedilmez. Yazıcı Türkçe harf basamaz: ç→C, ş→S, ğ→G…</div>
+    <div class="qc-kutu" id="yz-kutu"><img class="qc-onz" id="yz-onz" alt="Yazı etiketi önizleme" hidden><div id="yz-hata" class="qc-kutu-m" role="status">Yazı yazınca etiketin önizlemesi burada görünür.</div></div>
+    <div class="qc-boy" role="group" aria-label="Etiket türü">
+      <button type="button" class="qc-on" data-tur="serbest">Serbest yazı</button><button type="button" data-tur="iban">💳 IBAN</button>
+    </div>
+    <div id="yz-serbest">
+      <input class="form-control form-control-lg mb-2 yz-satir" maxlength="40" placeholder="1. satır (ör. KIRILGAN)" autocomplete="off" aria-label="1. satır">
+      <input class="form-control form-control-lg mb-2 yz-satir" maxlength="40" placeholder="2. satır (isteğe bağlı)" autocomplete="off" aria-label="2. satır">
+      <input class="form-control form-control-lg mb-2 yz-satir" maxlength="40" placeholder="3. satır (isteğe bağlı)" autocomplete="off" aria-label="3. satır">
+      <div class="small text-muted mb-1">Yazı boyutu</div>
+      <div class="qc-boy" role="group" aria-label="Yazı boyutu">
+        <button type="button" class="qc-on" data-boy="otomatik">Otomatik</button><button type="button" data-boy="kucuk">Küçük</button><button type="button" data-boy="orta">Orta</button><button type="button" data-boy="buyuk">Büyük</button>
+      </div>
+    </div>
+    <div id="yz-iban" hidden>
+      <input class="form-control form-control-lg mb-2" id="yz-ad" maxlength="30" placeholder="Ad Soyad (isteğe bağlı)" autocomplete="off" autocapitalize="characters" aria-label="Ad soyad">
+      <input class="form-control form-control-lg mb-2" id="yz-ib" maxlength="40" placeholder="TR00 0000 0000 0000 0000 0000 00" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="IBAN">
+      <div class="small text-muted mb-2">Boşluklu ya da boşluksuz yapıştırabilirsin. IBAN doğrulanır; yanlış yazılmışsa basılmaz.</div>
+    </div>
+    <button type="button" class="qc-bas" id="yz-bas" disabled>🖨️ Yazıcıdan Çıkart (USB)</button>
+    <div class="qc-adet"><span class="text-muted">Adet</span><button type="button" id="yz-eksi" aria-label="Azalt">−</button><b id="yz-sayi">1</b><button type="button" id="yz-arti" aria-label="Artır">+</button></div>
+    <div class="qc-sonuc" id="yz-sonuc" role="status"></div>
+  </div>
+</div>
 </div>
 {% endblock %}
 {% block scripts %}
@@ -103,15 +137,17 @@
     }).catch(function(){var c=$('#durum');c.className='qc-chip qc-bek';c.textContent='● Durum alınamadı'});
   }
   durum(); setInterval(durum,15000);
-  // --- sekmeler (Linkler / Numara)
-  var sl=$('#sk-link'),sn=$('#sk-no'),pl=$('#sek-link'),pn=$('#sek-no');
-  function sekme(no){
-    pl.hidden=no; pn.hidden=!no; sl.classList.toggle('qc-on',!no); sn.classList.toggle('qc-on',no);
-    sl.setAttribute('aria-selected',no?'false':'true'); sn.setAttribute('aria-selected',no?'true':'false');
-    if(no)$('#no-giris').focus();
+  // --- sekmeler (Linkler / Numara / Yazı)
+  var SEK={link:['#sk-link','#sek-link'],no:['#sk-no','#sek-no'],yazi:['#sk-yazi','#sek-yazi']};
+  function sekme(ad){
+    Object.keys(SEK).forEach(function(k){
+      var acik=(k===ad),b=$(SEK[k][0]),p=$(SEK[k][1]);
+      p.hidden=!acik; b.classList.toggle('qc-on',acik); b.setAttribute('aria-selected',acik?'true':'false');
+    });
+    if(ad==='no')$('#no-giris').focus(); else if(ad==='yazi')$('.yz-satir').focus();
   }
-  sl.onclick=function(){sekme(false)}; sn.onclick=function(){sekme(true)};
-  if(location.hash==='#numara')sekme(true);
+  Object.keys(SEK).forEach(function(k){$(SEK[k][0]).onclick=function(){sekme(k)}});
+  if(location.hash==='#numara')sekme('no'); else if(location.hash==='#yazi')sekme('yazi');
   // --- numara etiketi (kayıt yok)
   var ng=$('#no-giris'),nz=$('#no-onz'),nh=$('#no-hata'),nb=$('#no-bas'),ns=$('#no-sonuc'),nsay=$('#no-sayi'),nadet=1,nzam=null,nyaz=false;
   // Kural sunucudaki etiket_yazici.numara_duzenle ile aynı: TR numarası tam 11 hane; yabancı numara '+' (veya 00) ile başlar, 8-15 hane.
@@ -142,6 +178,57 @@
       if(d.ok){ng.value='';nz.hidden=true;nadet=1;nsay.textContent=1;ng.focus()}
     }).catch(function(){ns.className='qc-sonuc qc-hata';ns.textContent='⛔ Sunucuya ulaşılamadı. Bilgisayarın açık olduğunu ve bağlantıyı kontrol edin.'})
       .then(function(){nyaz=false;nb.innerHTML=eski;nb.disabled=!nGecerli();durum()});
+  };
+  // --- yazı etiketi (kayıt yok). Kurallar ve sığma/IBAN denetimi sunucuda; önizleme isteği hata dönerse mesaj önizleme kutusunda gösterilir.
+  var ys=[].slice.call(document.querySelectorAll('.yz-satir')),yo=$('#yz-onz'),yh=$('#yz-hata'),yb=$('#yz-bas'),yson=$('#yz-sonuc'),ysay=$('#yz-sayi'),yad=$('#yz-ad'),yib=$('#yz-ib'),yadet=1,yboy='otomatik',ytur='serbest',yzam=null,ysira=0,yyaz=false,yhazir=false;
+  var YBOS='Yazı yazınca etiketin önizlemesi burada görünür.';
+  function yDegerler(){return ys.map(function(i){return i.value}).filter(function(v){return v.trim()})}
+  function yParam(){
+    var p=new URLSearchParams();
+    if(ytur==='iban'){p.append('iban',yib.value);p.append('ad',yad.value)}
+    else{yDegerler().forEach(function(v){p.append('s',v)});p.append('boyut',yboy)}
+    return p;
+  }
+  function yUrl(son){return ytur==='iban'?'/qr-cikar/iban/'+son:'/qr-cikar/yazi/'+son}
+  function yBosMu(){return ytur==='iban'?!yib.value.trim():!yDegerler().length}
+  function yMesaj(t,hata){yo.hidden=true;yh.hidden=false;yh.textContent=(hata?'⛔ ':'')+t;yh.className='qc-kutu-m'+(hata?' dg-hata':'')}
+  function yGuncelle(){
+    yson.className='qc-sonuc'; clearTimeout(yzam); yhazir=false; yb.disabled=true;
+    if(yBosMu()){yMesaj(ytur==='iban'?'IBAN yazınca etiketin önizlemesi burada görünür.':YBOS,false);return}
+    var no=++ysira,tur=ytur;
+    yzam=setTimeout(function(){
+      fetch(yUrl('onizleme.png')+'?'+yParam().toString(),{credentials:'same-origin'}).then(function(r){
+        if(no!==ysira||tur!==ytur)return;
+        // Sayfanın güvenlik kuralı (CSP) blob: resmi engeller; data: adresine çevrilir.
+        if(r.ok)return r.blob().then(function(b){return new Promise(function(ok){var f=new FileReader();f.onload=function(){ok(f.result)};f.readAsDataURL(b)})}).then(function(u){
+          if(no!==ysira)return; yo.src=u; yo.hidden=false; yh.hidden=true; yhazir=true; yb.disabled=yyaz;
+        });
+        return r.text().then(function(t){if(no!==ysira)return; yMesaj(t,true)});
+      }).catch(function(){if(no!==ysira)return; yMesaj('Önizleme alınamadı. Bağlantıyı kontrol et.',true)});
+    },300);
+  }
+  ys.forEach(function(i){i.oninput=yGuncelle}); yad.oninput=yGuncelle; yib.oninput=yGuncelle;
+  // IBAN kutusundan çıkınca 4'lü gruplara böler (okunaklı); yazarken karışmaz
+  yib.onblur=function(){var t=yib.value.replace(/\s+/g,'').toUpperCase(); if(/^[A-Z0-9]+$/.test(t))yib.value=t.replace(/(.{4})/g,'$1 ').trim()};
+  document.querySelectorAll('[data-tur]').forEach(function(b){b.onclick=function(){
+    ytur=b.getAttribute('data-tur'); document.querySelectorAll('[data-tur]').forEach(function(x){x.classList.toggle('qc-on',x===b)});
+    $('#yz-serbest').hidden=(ytur==='iban'); $('#yz-iban').hidden=(ytur!=='iban');
+    $('#yz-not').textContent=ytur==='iban'?'Ad soyad (isteğe bağlı) ve IBAN: IBAN tek satır, dörtlü gruplarla basılır. Hiçbiri kaydedilmez.':'En çok 3 satır yaz. Yazı kaydedilmez. Yazıcı Türkçe harf basamaz: ç→C, ş→S, ğ→G…';
+    yGuncelle(); (ytur==='iban'?yib:ys[0]).focus();
+  }});
+  document.querySelectorAll('[data-boy]').forEach(function(b){b.onclick=function(){
+    yboy=b.getAttribute('data-boy'); document.querySelectorAll('[data-boy]').forEach(function(x){x.classList.toggle('qc-on',x===b)}); yGuncelle();
+  }});
+  $('#yz-eksi').onclick=function(){yadet=Math.max(1,yadet-1);ysay.textContent=yadet};
+  $('#yz-arti').onclick=function(){yadet=Math.min(20,yadet+1);ysay.textContent=yadet};
+  yb.onclick=function(){
+    if(yyaz||!yhazir)return; yyaz=true; yb.disabled=true; var eski=yb.innerHTML; yb.innerHTML='⏳ Gönderiliyor…';
+    var p=yParam(); p.append('adet',yadet); p.append('csrf_token',T);
+    fetch(yUrl('yazdir'),{method:'POST',headers:{'X-Requested-With':'fetch','X-CSRF-Token':T,'Accept':'application/json'},body:p,credentials:'same-origin'})
+      .then(function(r){return r.json().catch(function(){return {ok:false,mesaj:'Oturum süresi dolmuş olabilir; sayfayı yenileyin.'}})})
+      .then(function(d){yson.className='qc-sonuc '+(d.ok?'qc-ok':'qc-hata'); yson.textContent=(d.ok?'✅ ':'⛔ ')+d.mesaj})
+      .catch(function(){yson.className='qc-sonuc qc-hata';yson.textContent='⛔ Sunucuya ulaşılamadı. Bilgisayarın açık olduğunu ve bağlantıyı kontrol edin.'})
+      .then(function(){yyaz=false;yb.innerHTML=eski;yb.disabled=!yhazir;durum()});
   };
   document.querySelectorAll('.qc-card[data-id]').forEach(function(k){
     var id=k.getAttribute('data-id'),adet=1,yaziyor=false,pano=$('.qc-pano',k),ob=$('.qc-onizle',k),img=$('.qc-onz',k),sonuc=$('.qc-sonuc',k),bas=$('.qc-bas',k),sayi=$('.qc-sayi',k);

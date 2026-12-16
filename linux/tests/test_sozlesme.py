@@ -12,6 +12,11 @@ def anahtarlar(metin):
     return set(re.findall(r'^\s*#?\s*([A-Z][A-Z0-9_]{2,})=', metin, re.M))
 
 
+def belgeli():
+    """Belgelenen ayarlar: .env.example (gizli/teknik) + isletme.env.example (işletme bilgileri; "Özelleştir" yazar)."""
+    return anahtarlar(oku('.env.example')) | anahtarlar(oku('isletme.env.example'))
+
+
 # Her iki işletim sisteminin .env.example dosyasında belgelenmesi gereken ortak anahtarlar
 ORTAK = {'ISLETME_ADI', 'TELIF_SAHIBI', 'ISLETME_TEL', 'PUBLIC_BASE_URL', 'ETIKET_BASLIK', 'ETIKET_USB_ID', 'ETIKET_AYGIT', 'ETIKET_YAZICI_ADI',
          'YEDEK_LIMIT_GB', 'YEDEK_KLASORU', 'USB_YEDEK_ADI', 'FORCE_HTTPS_COOKIE', 'TRUSTED_PROXY_IPS', 'ALLOWED_HOSTS',
@@ -22,7 +27,7 @@ DAHILI = {'SUDO_USER', 'USB_YEDEK_YOLU', 'DEMO_SIFRE', 'PORT', 'SERVIS_SIFRE', '
 
 class EnvSozlesmesi(unittest.TestCase):
     def test_ortak_anahtarlar_belgeli(self):
-        eksik = ORTAK - anahtarlar(oku('.env.example'))
+        eksik = ORTAK - belgeli()
         self.assertFalse(eksik, 'her iki pakette de belgelenmeli: %s' % sorted(eksik))
 
     def test_koddaki_her_ayar_belgeli(self):
@@ -30,7 +35,7 @@ class EnvSozlesmesi(unittest.TestCase):
         for f in glob.glob(os.path.join(KOK, 'app', '*.py')) + glob.glob(os.path.join(KOK, 'scripts', '*.py')):
             with open(f, encoding='utf-8') as h: kod += h.read()
         kullanilan = set(re.findall(r"environ\.get\(\s*'([A-Z][A-Z0-9_]+)'", kod)) - DAHILI
-        eksik = kullanilan - anahtarlar(oku('.env.example'))
+        eksik = kullanilan - belgeli()
         self.assertFalse(eksik, '.env.example içinde belgelenmemiş: %s' % sorted(eksik))
 
     def test_belgelenen_ayar_kodda_var(self):
@@ -38,7 +43,7 @@ class EnvSozlesmesi(unittest.TestCase):
         for f in glob.glob(os.path.join(KOK, '**', '*'), recursive=True):
             if f.endswith(('.py', '.sh', '.ps1', '.bat', '.service.example')) and os.path.isfile(f):
                 with open(f, encoding='utf-8-sig', errors='ignore') as h: kod += h.read()
-        olu = [k for k in anahtarlar(oku('.env.example')) if k not in kod]
+        olu = [k for k in belgeli() if k not in kod]
         self.assertFalse(olu, 'belgelenmiş ama hiçbir yerde kullanılmayan ayar: %s' % olu)
 
     def test_port_degiskeni_dinle_port(self):
@@ -107,7 +112,7 @@ class Arayuz(unittest.TestCase):
         a = oku('app', 'templates', 'anasayfa.html')
         self.assertIn('isletme.telif', a)
         self.assertNotIn('deneme', a.lower().split('©')[-1][:60])
-        self.assertIn("'tanermuhendislik'", oku('app', 'app.py').replace('"', "'"))
+        self.assertIn("or 'tanermuhendislik'", oku('app', 'app.py'))      # TELIF_SAHIBI boşsa program yapımcısı; dükkana göre .env ile değişir
 
 
 @unittest.skipUnless(os.path.exists(os.path.join(KOK, 'servis')), 'Linux paketi')

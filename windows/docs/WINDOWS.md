@@ -12,12 +12,12 @@ Dükkandaki Windows PC uygulamanın sunucusu olur, etiket yazıcısı o PC'ye US
 # DUKKAN BILGISAYARINA TEK TIKLA KURULUM (en kolay yol)
 1. USB'deki zip'i bilgisayara at ve **Tumunu ayikla** (Extract all).
 2. Cikan klasordeki **SERVIS-DEFTERI.bat** dosyasina cift tikla, acilan menude **11** yaz (Kur), "Yonetici izni" sorarsa **Evet** de.
-3. Sorulari yanitla (isletme adi, telefon, adres, panel sifresi; bos birakip Enter ile gecebilirsin) ve bekle (internet gerekir, 5-10 dk).
+3. Sorulari yanitla (isletme adi ve panel sifresi; telefon, adres, saatler gibi digerlerini kurulumdan sonra menu 17 "Ozellestir" ile girersin) ve bekle (internet gerekir, 5-10 dk).
 4. En sonda ekranda **panel sifresi ve API anahtari** gorunur: bir kagida yaz. Masaustundeki **Servis Defteri** kisayolu panele gider.
 Sonradan guncelleme: yeni zip'i ayikla, yine SERVIS-DEFTERI.bat (menüde 11) calistir. Kayitlar (data) ve .env ayarlarin silinmez.
 Yazici surucusu kurulu degilse asagidaki 4. adima bak.
 
-Kurulum betiği şunları kendisi yapar: Python 3.12'yi kurar, dosyaları `C:\ServisDefteri`'ne yerleştirir, paketleri kurar, işletme adı/telefon/adresi ve panel şifresini sorar (boş bırakılabilir), dış sistem API anahtarını üretir, bilgisayar açılınca otomatik başlatmayı ve gece 02:00 yedeğini ayarlar, **bilgisayarı sunucu olarak ayarlar** (aşağıda 9. bölüm), yazıcıyı arar ve deneme etiketi basar. En sonda **panel şifresi ve API anahtarı ekranda** gösterilir; bir kağıda yaz.
+Kurulum betiği şunları kendisi yapar: Python 3.12'yi kurar, dosyaları `C:\ServisDefteri`'ne yerleştirir, paketleri kurar, işletme adını ve panel şifresini sorar (telefon, adres vb. için sonra menü 17 Özelleştir), dış sistem API anahtarını üretir, bilgisayar açılınca otomatik başlatmayı ve gece 02:00 yedeğini ayarlar, **bilgisayarı sunucu olarak ayarlar** (aşağıda 9. bölüm), yazıcıyı arar ve deneme etiketi basar. En sonda **panel şifresi ve API anahtarı ekranda** gösterilir; bir kağıda yaz.
 
 ## 1-3. Python, dosyalar, kurulum
 Elle yapılacak bir şey yok: `SERVIS-DEFTERI.bat (menüde 11)` hepsini yapar (zip'i **Tümünü ayıkla** ile aç; Masaüstü/İndirilenler/OneDrive içinden değil, normal bir klasörden çalıştır). Alan adını henüz almadıysan `PUBLIC_BASE_URL`'e dokunma (8. bölüm).
@@ -94,6 +94,7 @@ Muhasebe programı kayıt açınca Servis Defteri'ne haber verebilir: plakanın 
 | 12 | `kaldir` | Kurulumu geri alır |
 | 13 | `domain` | Alan adını bağlar (isteğe bağlı Cloudflare token'i), site açılınca `PUBLIC_BASE_URL` yazar |
 | 14 | `konum` | Google Haritalar linkini yapıştır: harita + işletme adı |
+| 17 | `ozellestir` | İşletme bilgileri menüsü: ad, telefon, adres, saatler, harita, Google puanı, Instagram, hizmet kartları, markalar (`data\isletme.env`) |
 
 Klasör düzeni: `app/` (uygulama), `install/` (kurulum betikleri), `scripts/` (yedek, geri yükleme, şifre, testler), `tools/` (dışarıdan kayıt gönderme), `docs/`, `tests/`. Kurulum paketi `C:\ServisDefteri` klasörüne kopyalar; `.env` ve `data\` orada durur.
 

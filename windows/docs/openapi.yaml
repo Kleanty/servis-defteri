@@ -55,10 +55,24 @@ paths:
         "401": { description: Geçersiz API anahtarı, content: { application/json: { schema: { $ref: "#/components/schemas/Hata" } } } }
         "404": { description: Entegrasyon bu sunucuda etkin değil }
         "422": { description: Eksik veya geçersiz alan, content: { application/json: { schema: { $ref: "#/components/schemas/Hata" } } } }
-        "409": { description: "Çakışma: IDEMPOTENCY_CONFLICT (aynı kayit_no farklı içerikle; otomatik tekrar denemeyin) veya CONFLICT (eş zamanlı işlem; kısa süre sonra tekrar denenebilir)", content: { application/json: { schema: { $ref: "#/components/schemas/Hata" } } } }
+        "409": { description: "CONFLICT: aynı kayıt şu an eş zamanlı işleniyor; kısa süre sonra aynı istek tekrar denenebilir (retryable). Aynı kayit_no farklı içerikle artık 409 değil, güncellemedir (200 durum=guncellendi)", content: { application/json: { schema: { $ref: "#/components/schemas/Hata" } } } }
         "403": { description: "Uygulamadan değil, önündeki güvenlik duvarından gelir (gövde JSON değildir). User-Agent başlığı gönderin; sürerse iletişime geçin" }
         "429": { description: "Çok fazla hatalı anahtar denemesi; Retry-After başlığı saniye cinsinden bekleme süresini verir", headers: { Retry-After: { schema: { type: integer } } }, content: { application/json: { schema: { $ref: "#/components/schemas/Hata" } } } }
         "500": { description: Sunucu hatası; aynı istek güvenle tekrar denenebilir }
+  /kayitlar/{kayit_no}:
+    get:
+      summary: Bir kaydın durumunu sorar (gövde döndürmez)
+      security: [ { bearerAuth: [] } ]
+      parameters: [ { name: kayit_no, in: path, required: true, schema: { type: string } } ]
+      responses:
+        "200": { description: "kayit_no, durum, is_emri_id, ziyaret_no, belge_*, bekleyen_duzeltme, olusturuldu_at, guncellendi_at" }
+        "404": { description: "NOT_FOUND" }
+  /durum:
+    get:
+      summary: Bekleyen kayıt sayısı ve son kayıt zamanı
+      security: [ { bearerAuth: [] } ]
+      responses:
+        "200": { description: "ok, hizmet, surum, bekleyen, son_kayit, sunucu_zamani" }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, description: "Alternatif: X-API-Key başlığı" }
@@ -71,7 +85,7 @@ components:
         plaka: { type: string, example: "35 ABC 123", description: "Boşluk/tire fark etmez. Özel plaka için ozel_plaka=true." }
         ozel_plaka: { type: boolean }
         km: { type: integer, description: "Eşleştirmeyi güvenli yapar (varsayılan ±50 km tolerans). Kayıtlı giriş km'sinin yerine geçmez." }
-        yapilan_islem: { oneOf: [ { type: string }, { type: array, items: { type: string } } ], description: "Yapılan işlemler. Karşı sistem son karardır: mevcut 'Yapılan işlem' alanının YERİNE yazılır; eski metin nota 'Önceki işlem: ...' olarak saklanır." }
+        yapilan_islem: { oneOf: [ { type: string }, { type: array, items: { type: string } } ], description: "Yapılan işlemler. Karşı sistem son karardır: mevcut 'Yapılan işlem' alanının YERİNE yazılır; ustanın yazdığı eski metin saklanmaz." }
         durum: { type: string, enum: [Beklemede, Devam Ediyor, Tamamlandı], description: "Gönderilirse iş emri durumu bu olur. Tamamlandı ise gidiş zamanı yazılır." }
         gelis_zamani: { type: string, format: date-time, example: "2026-10-22T09:30:00+03:00", description: "ISO 8601. Yalnızca yeni kayıt açılırken kullanılır." }
         gidis_zamani: { type: string, format: date-time, example: "2026-10-22T17:00:00+03:00", description: "ISO 8601. durum=Tamamlandı ise gidiş zamanı olarak yazılır (yoksa şimdiki zaman)." }
@@ -79,16 +93,28 @@ components:
         telefon: { type: string, description: "Yalnızca boşsa tamamlanır. Geçersiz biçim yok sayılır." }
         eposta: { type: string, maxLength: 120, description: "Yalnızca boşsa tamamlanır. Geçersiz biçim yok sayılır." }
         adres: { type: string, maxLength: 300, description: "Yalnızca boşsa tamamlanır." }
-        marka: { type: string, maxLength: 40, description: "Yalnızca boşsa tamamlanır." }
-        model: { type: string, maxLength: 40, description: "Yalnızca boşsa tamamlanır." }
+        marka: { type: string, maxLength: 40, description: "Araç bu değerle güncellenir; eski değer iş emri notuna yazılır. Boş değer silmez." }
+        model: { type: string, maxLength: 40, description: "Araç bu değerle güncellenir; eski değer iş emri notuna yazılır. Boş değer silmez." }
         not: { type: string, maxLength: 1000, description: "İş emri notuna eklenir." }
+        ziyaret_no: { type: string, maxLength: 64, description: "Karşı sistemdeki ziyaret/servis numarası. Aynı ziyaretin belgeleri aynı iş emrine bağlanır (plaka aynıysa; farklıysa 202)." }
+        belge_turu: { type: string, maxLength: 30, example: fatura, description: "Yalnızca bilgi." }
+        belge_durumu: { type: string, enum: [aktif, iptal, iade], description: "Yalnızca bilgi." }
+        belge_tarihi: { type: string, example: "2026-11-20", description: "ISO 8601." }
+        belge_surumu: { type: integer, minimum: 0, description: "Kayıtlı sürümden düşükse istek uygulanmaz (200, eski_surum=true)." }
+        kalemler: { type: array, maxItems: 100, description: "Yalnızca ekranda gösterilir.", items: { type: object, properties: { aciklama: { type: string }, miktar: { type: number }, birim: { type: string }, birim_fiyat: { type: number }, tutar: { type: number } } } }
+        dene: { type: boolean, description: "true ise (ya da ?dene=1) karar verilir ama hiçbir şey yazılmaz." }
     Sonuc:
       type: object
       properties:
         ok: { type: boolean }
         tekrar: { type: boolean }
         eslesti: { type: boolean }
-        durum: { type: string, enum: [eslesti, beklemede] }
+        durum: { type: string, enum: [eslesti, guncellendi, yeni_acildi, beklemede] }
+        guncellendi: { type: boolean }
+        eski_surum: { type: boolean }
+        duzeltme: { type: boolean, description: "202: aynı kayit_no farklı plakayla düzeltildi" }
+        dene: { type: boolean }
+        correlation_id: { type: string }
         is_emri_id: { type: integer }
         arac_id: { type: integer }
         neden: { type: string }
@@ -96,5 +122,7 @@ components:
       type: object
       properties:
         ok: { type: boolean, example: false }
-        kod: { type: string, enum: [HTTPS_REQUIRED, INVALID_API_KEY, VALIDATION_ERROR, RATE_LIMITED, IDEMPOTENCY_CONFLICT, CONFLICT, SERVER_ERROR] }
+        kod: { type: string, enum: [HTTPS_REQUIRED, INVALID_API_KEY, VALIDATION_ERROR, RATE_LIMITED, CONFLICT, NOT_FOUND, SERVER_ERROR] }
         hata: { type: string }
+        retryable: { type: boolean }
+        correlation_id: { type: string }

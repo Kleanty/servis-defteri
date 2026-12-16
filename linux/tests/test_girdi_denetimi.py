@@ -7,7 +7,6 @@ import tempfile
 import unittest
 from contextlib import closing
 from pathlib import Path
-from unittest import mock
 
 
 APP_ROOT = Path(__file__).resolve().parents[1]

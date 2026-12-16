@@ -78,7 +78,7 @@ def ozet(sonuc, hafif=False):
     if not hafif:
         print('\nDEMO KAYITLAR uygulamada duruyor (silinmedi). Incelemek icin:')
         print('  * Is Emirleri listesi: "[DEMO]" musteriler, 01 DMO 010..017 plakalari')
-        print('  * Ust menude "Eslesmeyen" rozeti: beklemede kalan 5 demo kayit (kayitsiz, tamamlanmis, iki acik, km, eski)')
+        print('  * Ust menude "Eslesmeyen" rozeti: beklemede kalan demo kayitlar (kayitsiz, tamamlanmis, iki acik, km, eski, baska plakali ziyaret/duzeltme)')
         print('  * Ana senaryo (01 DMO 010): is emri Tamamlandi, "Yapilan islem" = Motor yagi degisimi, Yag filtresi')
         print('Isin bitince silmek icin:  ' + ('./servis api-test --temizle' if os.name != 'nt' else 'SERVIS-DEFTERI.bat > API testi (silme sorulur)'))
     return 0 if ok == len(sonuc) else 1
@@ -138,20 +138,24 @@ def main():
     adim('ANA SENARYO: ustanin acik is emrine baglanir', g, 200, 'eslesti=true, is_emri_id=%s' % ie, kod, j, [
         ('yeni is emri ACILMAMALI', demo.say('SELECT COUNT(*) FROM is_emirleri') == n0, 'Eslesme yerine yeni kayit acilmis; api eslestirme mantigini (acik is emri) kontrol et'),
         ('yapilan_islem = muhasebe metni', r['yapilan_islem'] == 'Motor yagi degisimi, Yag filtresi', 'islem alani gelen listeyle yer degistirmeli; DB: %r' % r['yapilan_islem']),
-        ('ustanin "Ne yapilacak?" (gelis_nedeni) degismemeli', r['gelis_nedeni'] == 'Yag degisimi', 'API gelis_nedeni alanina dokunmamali; DB: %r' % r['gelis_nedeni']),
+        ('eski gelis_nedeni sutunu degismemeli (uygulamada artik kullanilmiyor)', r['gelis_nedeni'] == 'Yag degisimi', 'API gelis_nedeni alanina dokunmamali; DB: %r' % r['gelis_nedeni']),
         ('durum Tamamlandi + gidis zamani yazilmali', r['durum'] == 'Tamamlandı' and bool(r['gidis_at']), 'durum/gidis_at guncellenmemis; DB: %r / %r' % (r['durum'], r['gidis_at'])),
         ('not eklenmeli', 'Demo muhasebe notu' in (r['notlar'] or ''), 'notlar alani bos kalmis'),
         ('musteri bos alanlari dolmali (telefon, e-posta, adres)', m['telefon'] == '05320000001' and m['eposta'] == 'demo@example.com' and m['adres'] == 'Demo Mah. 1', 'musteri alanlari: %r' % dict(m)),
         ('arac km guncellenmeli', demo.say('SELECT kilometre FROM araclar WHERE id=?', aid) == 100000, 'ustanin giris km (100000) korunur; arac km = son is emrinin giris km')])
     kod, j2 = gonder(g); adim('Ayni kayit_no ayni icerikle tekrar: yinelenmez', g, 200, 'tekrar=true, degisiklik yok', kod, j2, [('tekrar=true', j2.get('tekrar') is True, 'idempotency calismiyor')])
-    g2 = dict(g, yapilan_islem='BASKA ISLEM'); kod, j3 = gonder(g2); adim('Ayni kayit_no FARKLI icerik: cakisma, kayit degismez', g2, 409, 'kod=IDEMPOTENCY_CONFLICT', kod, j3, [
-        ('yapilan_islem degismemeli', demo.satir('SELECT yapilan_islem FROM is_emirleri WHERE id=?', ie)[0] == 'Motor yagi degisimi, Yag filtresi', 'cakisan istek kaydi bozmus')])
-    # ---- 2) Muhasebe son karar: usta yapilan islem yazmis, ezilir; eskisi nota
+    g2 = dict(g, yapilan_islem='BASKA ISLEM'); kod, j3 = gonder(g2); adim('Ayni kayit_no FARKLI icerik (muhasebe belgeyi duzeltti): is emri GUNCELLENIR, 409 yok', g2, 200, 'durum=guncellendi, ayni is emri', kod, j3, [
+        ('durum=guncellendi ve ayni is_emri_id', j3.get('durum') == 'guncellendi' and j3.get('is_emri_id') == ie, 'duzeltme yeni is emri acmamali / 409 dondurmemeli'),
+        ('yapilan_islem yeni metin', demo.satir('SELECT yapilan_islem FROM is_emirleri WHERE id=?', ie)[0] == 'BASKA ISLEM', 'duzeltme uygulanmamis'),
+        ('is emri sayisi ayni', demo.say('SELECT COUNT(*) FROM is_emirleri') == n0, 'duzeltme yeni is emri acmis')])
+    kod, j4 = gonder(g); adim('Duzeltmeyi geri al (ilk metin tekrar gelir): yine ayni is emri', g, 200, 'durum=guncellendi', kod, j4, [
+        ('ilk metin geri geldi, notta ayni belgenin kendi eski metni YOK', demo.satir('SELECT yapilan_islem,notlar FROM is_emirleri WHERE id=?', ie)[0] == 'Motor yagi degisimi, Yag filtresi' and 'Önceki işlem: Motor yagi' not in (demo.satir('SELECT notlar FROM is_emirleri WHERE id=?', ie)[0] or ''), 'not siskinligi: belgenin kendi onceki surumu nota yazilmamali')])
+    # ---- 2) Muhasebe son karar: usta yapilan islem yazmis, ezilir; eskisi saklanmaz
     aid = demo.arac(P(11), 'Ezme Senaryo Musteri'); ie = demo.is_emri(aid, nedeni='Fren', yapilan='Ustanin yazdigi islem', km=50000)
     g = {'kayit_no': kno(), 'plaka': P(11), 'km': 50000, 'yapilan_islem': 'Muhasebedeki islem'}; kod, j = gonder(g); r = demo.satir('SELECT * FROM is_emirleri WHERE id=?', ie)
-    adim('MUHASEBE SON KARAR: eski islem ezilir, eskisi nota yazilir', g, 200, 'yapilan_islem yenisiyle degisir; notlarda "Onceki islem: ..."', kod, j, [
+    adim('MUHASEBE SON KARAR: eski islem ezilir, notta saklanmaz', g, 200, 'yapilan_islem yenisiyle degisir; notlarda eski metin YOK', kod, j, [
         ('yapilan_islem yeni metin', r['yapilan_islem'] == 'Muhasebedeki islem', 'DB: %r' % r['yapilan_islem']),
-        ('eski metin notta saklandi', 'Önceki işlem: Ustanin yazdigi islem' in (r['notlar'] or ''), 'notlar: %r' % r['notlar'])])
+        ('eski metin notta saklanmadi', 'Ustanin yazdigi islem' not in (r['notlar'] or '') and 'Önceki işlem' not in (r['notlar'] or ''), 'notlar: %r' % r['notlar'])])
     # ---- 3) Sadece plaka + km: islem uydurulmaz
     aid = demo.arac(P(12), 'Sadece Plaka Km'); ie = demo.is_emri(aid, nedeni='Aku', yapilan='', km=70000)
     g = {'kayit_no': kno(), 'plaka': P(12), 'km': 70005}; kod, j = gonder(g); r = demo.satir('SELECT * FROM is_emirleri WHERE id=?', ie)
@@ -171,6 +175,41 @@ def main():
     g = {'kayit_no': kno(), 'plaka': P(16), 'km': 95000}; kod, j = gonder(g); adim('Km cok farkli: incelemeye alinir', g, 202, 'neden: km uyusmuyor', kod, j)
     aid = demo.arac(P(17), 'Eski Is Emri'); demo.is_emri(aid, km=900, gun_once=30)
     g = {'kayit_no': kno(), 'plaka': P(17), 'km': 900}; kod, j = gonder(g); adim('30 gun onceki acik is emri: otomatik baglanmaz', g, 202, 'neden: cok eski', kod, j)
+    # ---- 5) Ziyaret kimligi (ziyaret_no): ayni ziyaretin belgeleri tek is emrine; plaka farkliysa tasinmaz
+    aid = demo.arac(P(18), 'Ziyaret Senaryo'); ie = demo.is_emri(aid, nedeni='Servis', km=2000); aid2 = demo.arac(P(19), 'Baska Arac'); ie2 = demo.is_emri(aid2, nedeni='Baska', km=3000)
+    zr = 'ZYR-' + RUN; k1 = kno(); g = {'kayit_no': k1, 'plaka': P(18), 'ziyaret_no': zr, 'belge_turu': 'servis_fisi', 'yapilan_islem': 'Servis fisi islemi', 'marka': 'DemoMarka2', 'model': 'DemoModel2'}
+    kod, j = gonder(g); adim('ZIYARET: servis fisi acik is emrine baglanir; marka/model API\'den gelenle guncellenir', g, 200, 'eslesti', kod, j, [
+        ('ayni is emri', j.get('is_emri_id') == ie, 'is emri eslesmedi'),
+        ('arac marka/model guncellendi', tuple(demo.satir('SELECT marka,model FROM araclar WHERE id=?', aid)) == ('DemoMarka2', 'DemoModel2'), 'marka/model API verisiyle guncellenmeli'),
+        ('eski marka notta', 'Marka: DemoMarka' in (demo.satir('SELECT notlar FROM is_emirleri WHERE id=?', ie)[0] or ''), 'eski deger is emri notunda saklanmali')])
+    demo.c.execute("UPDATE is_emirleri SET durum='Tamamlandı',gidis_at=? WHERE id=?", (SIMDI(), ie)); demo.c.commit()      # arac teslim edildi; fatura sonradan gelir
+    n0 = demo.say('SELECT COUNT(*) FROM is_emirleri'); g = {'kayit_no': kno(), 'plaka': P(18), 'ziyaret_no': zr, 'belge_turu': 'fatura', 'belge_durumu': 'aktif', 'belge_tarihi': '2026-12-10', 'durum': 'Devam Ediyor',
+        'kalemler': [{'aciklama': 'Motor yagi', 'miktar': 4, 'birim_fiyat': 500}]}
+    kod, j = gonder(g); adim('ZIYARET: teslimden sonra gelen fatura AYNI is emrine, is emri yeniden acilmaz', g, 200, 'ayni is_emri_id, durum Tamamlandi kalir', kod, j, [
+        ('ayni is emri, yeni acilmadi', j.get('is_emri_id') == ie and demo.say('SELECT COUNT(*) FROM is_emirleri') == n0, 'ziyaret_no ile ayni is emrine baglanmali'),
+        ('Tamamlandi kaldi', demo.satir('SELECT durum FROM is_emirleri WHERE id=?', ie)[0] == 'Tamamlandı', 'kapali is emri API ile yeniden acilmamali')])
+    g = {'kayit_no': kno(), 'plaka': P(19), 'ziyaret_no': zr}; once = tuple(demo.satir('SELECT yapilan_islem,notlar,durum FROM is_emirleri WHERE id=?', ie2))
+    kod, j = gonder(g); adim('ZIYARET: ayni ziyaret_no baska plakayla gelirse tasinmaz, onay bekler', g, 202, 'durum=beklemede', kod, j, [
+        ('diger aracin is emri degismedi', tuple(demo.satir('SELECT yapilan_islem,notlar,durum FROM is_emirleri WHERE id=?', ie2)) == once, 'yanlis araca yazilmis')])
+    g = {'kayit_no': k1, 'plaka': P(19), 'yapilan_islem': 'Yanlis plakali duzeltme'}; kod, j = gonder(g)
+    adim('DUZELTME PLAKA DEGISMIS: ayni kayit_no baska plakayla gelirse otomatik tasinmaz', g, 202, 'durum=beklemede, duzeltme=true', kod, j, [
+        ('duzeltme=true', j.get('duzeltme') is True, 'plaka degisen duzeltme onaya dusmeli'),
+        ('iki is emri de degismedi', demo.satir('SELECT yapilan_islem FROM is_emirleri WHERE id=?', ie)[0] == 'Servis fisi islemi' and tuple(demo.satir('SELECT yapilan_islem,notlar,durum FROM is_emirleri WHERE id=?', ie2)) == once, 'duzeltme baska araca yazilmis')])
+    # ---- 6) Belge surumu: eski surum yeni veriyi ezmez
+    k = kno(); g = {'kayit_no': k, 'plaka': P(18), 'ziyaret_no': zr, 'belge_turu': 'fatura', 'belge_surumu': 3, 'yapilan_islem': 'Surum 3 metni'}; gonder(g)
+    g2 = dict(g, belge_surumu=2, yapilan_islem='Surum 2 metni'); kod, j = gonder(g2)
+    adim('BELGE SURUMU: eski surum (2) yeni surumun (3) ustune yazmaz', g2, 200, 'eski_surum=true, degisiklik yok', kod, j, [
+        ('eski_surum=true', j.get('eski_surum') is True, 'belge_surumu kontrolu calismiyor'),
+        ('is emri metni surum 3', demo.satir('SELECT yapilan_islem FROM is_emirleri WHERE id=?', ie)[0] == 'Surum 3 metni', 'eski surum yeni veriyi ezmis')])
+    # ---- 7) Deneme modu (?dene=1): hicbir sey yazilmaz
+    n_k = demo.say('SELECT COUNT(*) FROM entegrasyon_kayit'); n_i = tuple(demo.satir('SELECT yapilan_islem,notlar FROM is_emirleri WHERE id=?', ie))
+    g = {'kayit_no': kno(), 'plaka': P(18), 'ziyaret_no': zr, 'yapilan_islem': 'DENEME - yazilmamali'}; kod, j = istek(US + '?dene=1', 'POST', g, anahtar)
+    adim('DENEME MODU: ?dene=1 sonucu soyler, hicbir sey yazmaz', g, 200, 'dene=true, durum=eslesti', kod, j, [
+        ('dene=true', j.get('dene') is True and j.get('durum') == 'eslesti', 'deneme modu yanit vermeli'),
+        ('veritabani degismedi', demo.say('SELECT COUNT(*) FROM entegrasyon_kayit') == n_k and tuple(demo.satir('SELECT yapilan_islem,notlar FROM is_emirleri WHERE id=?', ie)) == n_i, 'deneme modu yazmamali')])
+    # ---- 8) Sorgu uclari
+    kod, j = istek(taban + '/kayitlar/' + k1, 'GET', None, anahtar); adim('Sorgu: GET /kayitlar/{kayit_no}', None, 200, 'durum=eslesti, bekleyen_duzeltme=1', kod, j, [('durum ve bekleyen duzeltme', j.get('durum') == 'eslesti' and j.get('bekleyen_duzeltme') == 1, 'kayit sorgusu bos/yanlis')])
+    kod, j = istek(taban + '/durum', 'GET', None, anahtar); adim('Sorgu: GET /durum', None, 200, 'ok=true, bekleyen sayisi', kod, j, [('bekleyen sayi var', isinstance(j.get('bekleyen'), int) and bool(j.get('correlation_id')), 'durum ucu bozuk')])
     return ozet(sonuc)
 
 

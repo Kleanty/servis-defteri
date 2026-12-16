@@ -4,10 +4,18 @@ import os, re, sys
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+ISLETME = os.path.join('data', 'isletme.env')     # gizli OLMAYAN işletme bilgileri (ad, telefon, adres, saatler, harita, hizmet kartları...); "Özelleştir" yazar
+
+
 def env_yukle(yol=None):
-    """KOK/.env dosyasını okuyup ortam değişkeni yapar. Gerçek ortam değişkenleri önceliklidir.
-    Biçim: ANAHTAR=değer (satır başı # yorumdur; değerin yanına yorum yazma)."""
-    yol = yol or os.path.join(KOK, '.env')
+    """Önce data/isletme.env (işletme bilgileri; .env'deki aynı anahtarın ÜSTÜNE geçer), sonra KOK/.env dosyasını okuyup ortam değişkeni yapar.
+    .env'deki gerçek ortam değişkenleri önceliklidir. Biçim: ANAHTAR=değer (satır başı # yorumdur; değerin yanına yorum yazma)."""
+    n = 0
+    if yol is None: n += _yukle(os.path.join(KOK, ISLETME), True)
+    return n + _yukle(yol or os.path.join(KOK, '.env'), False)
+
+
+def _yukle(yol, ustune_yaz):
     try:
         with open(yol, encoding='utf-8-sig') as f: satirlar = f.read().splitlines()
     except OSError:
@@ -18,7 +26,7 @@ def env_yukle(yol=None):
         if not s or s.startswith('#') or '=' not in s: continue
         k, v = s.split('=', 1); k, v = k.strip(), v.strip()
         if len(v) >= 2 and v[0] == v[-1] and v[0] in '"\'': v = v[1:-1]
-        if k and k not in os.environ: os.environ[k] = v; n += 1
+        if k and (ustune_yaz or k not in os.environ): os.environ[k] = v; n += 1
     return n
 
 
@@ -28,10 +36,10 @@ def utf8_cikti():
         except Exception: pass              # noqa: BLE001 - pythonw'de stdout yoktur
 
 
-def env_oku(anahtar, kok=None):
-    """KOK/.env içindeki ANAHTAR değerini döndürür (yoksa boş metin)."""
+def env_oku(anahtar, kok=None, dosya='.env'):
+    """KOK/.env (ya da dosya=ISLETME) içindeki ANAHTAR değerini döndürür (yoksa boş metin)."""
     try:
-        with open(os.path.join(kok or KOK, '.env'), encoding='utf-8-sig') as f: metin = f.read()
+        with open(os.path.join(kok or KOK, dosya), encoding='utf-8-sig') as f: metin = f.read()
     except OSError:
         return ''
     m = re.search(r'(?m)^[ \t]*' + re.escape(anahtar) + r'[ \t]*=(.*)$', metin)
@@ -39,17 +47,19 @@ def env_oku(anahtar, kok=None):
     return d[1:-1] if len(d) >= 2 and d[0] == d[-1] and d[0] in '"\'' else d
 
 
-def env_yaz(anahtar, deger, kok=None):
-    """KOK/.env içinde ANAHTAR=değer satırını günceller; yoksa sona ekler. Dosya YERİNDE yazılır (Windows'ta erişim izinleri korunur),
+def env_yaz(anahtar, deger, kok=None, dosya='.env'):
+    """KOK/.env (ya da dosya=ISLETME) içinde ANAHTAR=değer satırını günceller; yoksa sona ekler. Dosya YERİNDE yazılır (Windows'ta erişim izinleri korunur),
     satır sonu stili (LF/CRLF) korunur. Değerdeki satır sonları temizlenir."""
     if not re.fullmatch(r'[A-Z][A-Z0-9_]{2,}', anahtar): raise ValueError('geçersiz ayar adı: %r' % anahtar)
-    yol = os.path.join(kok or KOK, '.env'); d = re.sub(r'[\r\n]+', ' ', str(deger)).strip()
+    yol = os.path.join(kok or KOK, dosya); d = re.sub(r'[\r\n]+', ' ', str(deger)).strip()
+    os.makedirs(os.path.dirname(yol), exist_ok=True)
     try:
         with open(yol, encoding='utf-8-sig', newline='') as f: metin = f.read()
     except FileNotFoundError:
         metin = ''
     nl = '\r\n' if '\r\n' in metin else '\n'
     kalip = re.compile(r'^[ \t]*' + re.escape(anahtar) + r'[ \t]*=[^\r\n]*', re.M)
+    if "'" in d and '"' not in d and '\\' not in d: d = '"' + d + '"'     # kesme işareti (Ali'nin Garaj): systemd EnvironmentFile tırnağı kapanmamış sanıp sonraki satırları yutmasın
     satir = anahtar + '=' + d
     yeni = kalip.sub(lambda m: satir, metin, count=1) if kalip.search(metin) else (metin.rstrip('\r\n') + nl if metin.strip() else '') + satir + nl
     with open(yol, 'w', encoding='utf-8', newline='') as f: f.write(yeni)

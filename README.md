@@ -49,7 +49,7 @@ Araç gelir ──► Plaka + giriş km ──► Araç/müşteri otomatik bulun
   Araç etiketi (QR) yazdırılır ──► sonraki gelişte QR okutulur, geçmiş görünür
 ```
 
-1. **Vitrin sayfası (`/`)** – Herkese açık tanıtım: açık/kapalı rozeti, ara / WhatsApp / yol tarifi. `.env` ile ayarlanır.
+1. **Vitrin sayfası (`/`)** – Herkese açık tanıtım: açık/kapalı rozeti, ara / WhatsApp / yol tarifi. **Özelleştir** menüsüyle (Linux: `./servis ozellestir`, Windows: `SERVIS-DEFTERI.bat` > 17) ayarlanır: işletme adı, telefon, adres, saatler, kapalı günler, harita, Google puanı, Instagram, hizmet kartları, markalar. Bilgiler `data/isletme.env` dosyasında durur; `.env` yalnızca şifre/anahtar/teknik ayarlar içindir (alanların listesi: `isletme.env.example`).
 2. **Usta paneli** – Şifre korumalı: açık işler, müşteriler, araçlar, istatistik.
 3. **QR servis kartı (`/arac/<token>`)** – Araca özel, tahmin edilemez adres. Müşteri geçmişi görür (kişisel bilgiler maskeli); usta girişliyse Ara / Haber Et / Yeni İş Emri çubuğu çıkar.
 4. **Etiket yazdırma** – 58×40 mm yatay QR etiketi, USB TSPL termal yazıcıya tek dokunuşla (Xprinter XP-470B). Sunucu evde, yazıcı dükkânda ise telefondan Bluetooth (BLE) ile de basılabilir (Android Chrome + HTTPS, bkz. `docs/YAZICI.md`).

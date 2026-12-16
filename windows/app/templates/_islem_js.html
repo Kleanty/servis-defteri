@@ -7,11 +7,11 @@
   function kur(root){
     var input=root.querySelector('.is-input'), deger=root.querySelector('.is-deger'), sik=root.querySelector('.sik-serit'), secilen=root.querySelector('.secilen');
     var hataEl=root.querySelector('.is-hata'), bilgiEl=root.querySelector('.is-bilgi'), ekleBtn=root.querySelector('.ekle-btn');
-    var sonuc=root.querySelector('.is-sonuc'), sonucListe=root.querySelector('.is-sonuc-liste'), sonucBos=root.querySelector('.is-sonuc-bos'), listeKutu=root.querySelector('.is-liste');
+    var sonuc=root.querySelector('.is-sonuc'), sonucListe=root.querySelector('.is-sonuc-liste'), sonucBos=root.querySelector('.is-sonuc-bos'), listeKutu=root.querySelector('.tum-liste')||root.querySelector('.is-liste');   // kompakt modda tüm liste açılır bir bölümde: yazarken o da gizlenir
     var kats=Array.prototype.slice.call(root.querySelectorAll('.kat')), ozelKat=root.querySelector('.ozel-kat'), ozelListe=root.querySelector('.ozel-liste');
     var chipler=Array.prototype.slice.call(root.querySelectorAll('[data-chip]'));
     chipler.forEach(function(b){ b._f=fold(b.dataset.chip); });
-    var secili=deger.value.split(',').map(function(x){return x.trim();}).filter(Boolean);
+    var secili=deger.value.split(', ').map(function(x){return x.trim();}).filter(Boolean);
     var sira=0, gosterilen=[];       // sonuç listesinde vurgulu satır (Enter bunu seçer)
 
     function kucuk(x){ return x.toLocaleLowerCase('tr-TR'); }
@@ -39,6 +39,32 @@
         secilen.appendChild(b);
       });
     }
+    // Chip düzeni: seçilenler en üste çıkar, kalanlar eski sırasında; satırda sığmayan uzun chip yüzünden kalan boşluğa
+    // sonraki KISA chip'ler kayar (liste kısa kalır). Yalnız sıralama değişir; gizliyken (genişlik 0) bir şey yapmaz.
+    function diz(kap){
+      var cs=Array.prototype.slice.call(kap.children).filter(function(c){return c.hasAttribute('data-chip');});
+      var W=kap.clientWidth; if(!cs.length||!W) return;
+      cs.forEach(function(c,i){ if(c._o==null) c._o=i+1000*(c._ek?1:0); });
+      var l=secili.map(kucuk), gap=parseFloat(getComputedStyle(kap).columnGap)||8;
+      var sel=[], rest=[];
+      cs.forEach(function(c){ (l.indexOf(kucuk(c.dataset.chip))!==-1?sel:rest).push(c); });
+      sel.sort(function(a,b){return l.indexOf(kucuk(a.dataset.chip))-l.indexOf(kucuk(b.dataset.chip));});
+      rest.sort(function(a,b){return a._o-b._o;});
+      var sira2=sel.slice(), kal=rest.slice(), ws=new Map();
+      cs.forEach(function(c){ ws.set(c,c.offsetWidth); });
+      // seçilenler zaten başta; kalanlar satır doldurarak yerleştirilir (ilk satır seçilenlerle başlar)
+      var kullanilan=0, satirdaki=0;
+      sira2.forEach(function(c){ var w=ws.get(c); if(satirdaki&&kullanilan+gap+w>W){kullanilan=0;satirdaki=0;} kullanilan+=(satirdaki?gap:0)+w; satirdaki++; });
+      var son2=sira2.slice();
+      while(kal.length){
+        var k=-1;
+        for(var i=0;i<kal.length;i++){ var w=ws.get(kal[i]); if(!satirdaki||kullanilan+gap+w<=W){k=i;break;} }
+        if(k<0){ kullanilan=0; satirdaki=0; continue; }
+        var c=kal.splice(k,1)[0], w2=ws.get(c); kullanilan+=(satirdaki?gap:0)+w2; satirdaki++; son2.push(c);
+      }
+      son2.forEach(function(c){ kap.appendChild(c); });
+    }
+    function dizAll(){ Array.prototype.forEach.call(root.querySelectorAll('.sik-serit, .kat > .d-flex.flex-wrap'),diz); }
     function durum(){
       var l=secili.map(kucuk);
       chipler.forEach(function(b){
@@ -46,7 +72,7 @@
         b.classList.toggle('btn-primary',on); b.classList.toggle('btn-outline-secondary',!on); b.setAttribute('aria-pressed',on?'true':'false');
       });
       kats.forEach(function(k){ rozet(k.querySelector('.kat-sayi'),k.querySelectorAll('.btn-primary').length); });
-      etiketler();
+      dizAll(); etiketler();
     }
     function yaz(l){ sabit(function(){ secili=l; deger.value=l.join(', '); input.value=''; durum(); }); filtrele(); }
 
@@ -74,6 +100,7 @@
         ekleBtn.classList.toggle('btn-success',!esles.length); ekleBtn.classList.toggle('btn-outline-success',!!esles.length);   // listede benzeri varsa ekleme ikincil
         if(ekleGoster) ekleBtn.textContent='➕ “'+son()+'” listeye ekle';
       });
+      if(!q) dizAll();
       if(q) gorunsun();
       return {q:q,tam:tam,esles:esles};
     }
@@ -147,6 +174,9 @@
     // Gönderirken yazılıp seçilmemiş kelime kaybolmasın: son işlem olarak eklenir
     var f=input.form; if(f) f.addEventListener('submit',function(){ var k=son(); if(k&&!var_mi(k)){ secili=secili.concat([k]); input.value=''; durum(); } deger.value=secili.join(', '); });
     durum(); filtrele();
+    // Liste açılınca / ekran dönünce / yazı tipi yüklenince genişlikler değişir: düzeni yeniden kur
+    root.addEventListener('toggle',dizAll,true); window.addEventListener('resize',dizAll); window.addEventListener('load',dizAll);
+    if(document.fonts&&document.fonts.ready) document.fonts.ready.then(dizAll);
   }
   Array.prototype.forEach.call(document.querySelectorAll('[data-islem-secici]'),kur);
 })();

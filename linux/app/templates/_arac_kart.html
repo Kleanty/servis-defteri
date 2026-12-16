@@ -1,7 +1,7 @@
 {# Ortak araç kartı (Araçlar ve Arama sayfaları aynı kartı kullanır). Kullanım: {% from '_arac_kart.html' import arac_kart %}{{ arac_kart(a, True) }} #}
 {% macro arac_kart(a, musteri_butonu=True, geri='') %}
 <div class="col"><div class="card shadow-sm h-100"><div class="card-body">
-  <a class="text-decoration-none text-reset d-block" href="{{url_for('arac_detay',arac_id=a.id)}}" aria-label="{{a.plaka|plaka_goster}} araç sayfası">
+  <a class="text-decoration-none text-reset d-block" href="{{url_for('arac_detay',arac_id=a.id)}}">
     <div class="fs-3 fw-bold lh-1 text-nowrap">{{a.plaka|plaka_goster}} <span class="small-muted fs-6">›</span></div><div class="fw-semibold mt-1">{{a.ad_soyad}}</div>
     {% set bilgi=[] %}{% if a.marka or a.model %}{% set _=bilgi.append(((a.marka or '')~' '~(a.model or ''))|trim) %}{% endif %}{% if a.model_yili %}{% set _=bilgi.append(a.model_yili|string) %}{% endif %}{% if a.yakit_tipi %}{% set _=bilgi.append(a.yakit_tipi) %}{% endif %}{% if a.kilometre %}{% set _=bilgi.append('{:,}'.format(a.kilometre).replace(',','.')~' km') %}{% endif %}
     <div class="small-muted">{{ bilgi|join(' · ') if bilgi else 'Araç bilgisi girilmemiş' }}</div>

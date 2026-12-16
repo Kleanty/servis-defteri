@@ -64,7 +64,7 @@ def istatistik_verileri(db, simdi, bekleyen_gun, bakim_gun, hatirlatma_bekleme, 
     bekleyen = [
         dict(row, gun=(simdi.date() - datetime.strptime(row['gelis_at'][:10], '%Y-%m-%d').date()).days)
         for row in db.execute(
-            "SELECT i.id,i.durum,i.gelis_at,i.gelis_nedeni,a.plaka,m.ad_soyad,m.telefon "
+            "SELECT i.id,i.durum,i.gelis_at,i.gelis_nedeni,i.yapilan_islem,a.plaka,m.ad_soyad,m.telefon "
             "FROM is_emirleri i JOIN araclar a ON a.id=i.arac_id "
             "JOIN musteriler m ON m.id=a.musteri_id "
             "WHERE i.durum='Devam Ediyor' AND i.gelis_at<? ORDER BY i.gelis_at",
@@ -73,12 +73,17 @@ def istatistik_verileri(db, simdi, bekleyen_gun, bakim_gun, hatirlatma_bekleme, 
     ]
 
     last_maintenance = {}
+    maintenance_text = {}      # aynı işlem metni binlerce iş emrinde tekrar eder: katlama/anahtar taraması metin başına bir kez yapılır (sonuç aynı, çok daha hızlı)
     for row in db.execute(
         'SELECT arac_id,gelis_at,gelis_nedeni,yapilan_islem '
         'FROM is_emirleri WHERE gelis_at IS NOT NULL'
     ):
-        text = fold((row['gelis_nedeni'] or '') + ' ' + (row['yapilan_islem'] or ''))
-        if any(keyword in text for keyword in bakim_anahtar) and row['gelis_at'] > last_maintenance.get(row['arac_id'], ''):
+        raw = (row['gelis_nedeni'] or '') + ' ' + (row['yapilan_islem'] or '')
+        is_maintenance = maintenance_text.get(raw)
+        if is_maintenance is None:
+            text = fold(raw)
+            is_maintenance = maintenance_text[raw] = any(keyword in text for keyword in bakim_anahtar)
+        if is_maintenance and row['gelis_at'] > last_maintenance.get(row['arac_id'], ''):
             last_maintenance[row['arac_id']] = row['gelis_at']
 
     maintenance_threshold = (simdi - timedelta(days=bakim_gun)).strftime('%Y-%m-%d %H:%M:%S')

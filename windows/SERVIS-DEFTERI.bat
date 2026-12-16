@@ -1,6 +1,6 @@
 @echo off
 rem Servis Defteri - TEK GIRIS NOKTASI. Cift tikla: numarali menu acilir (yonetici izni sorarsa "Evet" de).
-rem Menusuz kullanim: SERVIS-DEFTERI.bat kur ^| baslat ^| durdur ^| yeniden ^| yedek ^| geri-yukle ^| sifre ^| api-test ^| yazici-test ^| rapor ^| drive ^| domain ^| konum ^| kaldir
+rem Menusuz kullanim: SERVIS-DEFTERI.bat kur ^| baslat ^| durdur ^| yeniden ^| yedek ^| geri-yukle ^| sifre ^| api-test ^| yazici-test ^| rapor ^| drive ^| domain ^| konum ^| guncelle ^| arac-kontrol ^| ozellestir ^| kaldir
 rem CMD TUZAGI: parantezli bloklarin icinde echo metninde kapanis parantezi yazma; blok erken kapanir, betik hata verip pencere kapanir.
 rem Bu dosyada parantezli blok KULLANILMAZ (goto/etiket ile yazildi); degisirken tests/test_sozlesme.py bunu denetler.
 setlocal EnableExtensions
@@ -59,6 +59,8 @@ echo   12^) Kaldir
 echo   13^) Alan adi ^(domain^) bagla
 echo   14^) Konum: Google Haritalar linki
 echo   15^) Guncelleme: surekli guncel kalsin ac/kapat, simdi kur, geri al
+echo   16^) Arac kayitlari denetimi ^(salt okunur; karisma izi arar^)
+echo   17^) Ozellestir: isletme adi, telefon, adres, saatler, harita, hizmet kartlari...
 echo    0^) Cikis
 echo.
 set "SEC="
@@ -84,6 +86,8 @@ if "%SEC%"=="12" set "KOMUT=kaldir"
 if "%SEC%"=="13" set "KOMUT=domain"
 if "%SEC%"=="14" set "KOMUT=konum"
 if "%SEC%"=="15" set "KOMUT=guncelle"
+if "%SEC%"=="16" set "KOMUT=arac-kontrol"
+if "%SEC%"=="17" set "KOMUT=ozellestir"
 if not "%KOMUT%"=="" goto :komut_calistir
 echo Gecersiz secim. Cikmak icin 0 yaz.
 goto :dongu
@@ -99,7 +103,7 @@ echo ---- %KOMUT% ----
 call :kayit basla %KOMUT%
 call :calistir
 set "KOD=%errorlevel%"
-call :kayit bitti %KOMUT% kod=%KOD%
+call :kayit bitti %KOMUT% %KOD%
 echo.
 echo [Islem bitti. Cikis kodu: %KOD%]
 if /i "%KOMUT%"=="kaldir" goto :kaldir_sonu
@@ -129,23 +133,13 @@ if "%KOMUT%"=="yeniden" goto :yeniden
 if "%KOMUT%"=="yedek" goto :yedek
 if "%KOMUT%"=="geri-yukle" goto :geriyukle
 if "%KOMUT%"=="sifre" goto :sifre
-if "%KOMUT%"=="api-test" goto :guncelle
-"%PY%" scripts\guncelle.py --durum
-echo.
-set "GSEC="
-set /p "GSEC=  [A]c: surekli guncel kalsin  [H]ayir: kapat  [K]ur (simdi)  [B]ak  [G]eri al  [Enter]=Cik: "
-if defined GSEC set "GSEC=%GSEC:"=%"
-if /i "%GSEC%"=="a" "%PY%" scripts\guncelle.py --ac
-if /i "%GSEC%"=="h" "%PY%" scripts\guncelle.py --kapat
-if /i "%GSEC%"=="k" "%PY%" scripts\guncelle.py --uygula
-if /i "%GSEC%"=="b" "%PY%" scripts\guncelle.py
-if /i "%GSEC%"=="g" "%PY%" scripts\guncelle.py --geri-al
-exit /b 0
-
-:apitestif "%KOMUT%"=="yazici-test" goto :yazicitest
+if "%KOMUT%"=="api-test" goto :apitest
+if "%KOMUT%"=="yazici-test" goto :yazicitest
 if "%KOMUT%"=="domain" goto :domain
 if "%KOMUT%"=="konum" goto :konum
 if "%KOMUT%"=="guncelle" goto :guncelle
+if "%KOMUT%"=="arac-kontrol" goto :arackontrol
+if "%KOMUT%"=="ozellestir" goto :ozellestir
 echo Bilinmeyen komut: %KOMUT%
 exit /b 1
 
@@ -160,14 +154,15 @@ schtasks /run /tn "ServisDefteri" >nul 2>&1
 exit /b 0
 
 :baslat
+call :port_oku
 schtasks /query /tn "ServisDefteri" >nul 2>&1
 if errorlevel 1 goto :baslat_pencere
 schtasks /run /tn "ServisDefteri" >nul 2>&1
-echo Uygulama baslatildi. Birkac saniye sonra tarayicidan ac:  http://localhost:5000
+echo Uygulama baslatildi. Birkac saniye sonra tarayicidan ac:  http://localhost:%PORT%
 exit /b 0
 :baslat_pencere
 echo Otomatik baslatma gorevi kurulu degil: uygulama bu pencerede calisir. Pencereyi KAPATMA; durdurmak icin Ctrl+C.
-echo Tarayicidan ac:  http://localhost:5000
+echo Tarayicidan ac:  http://localhost:%PORT%
 "%PY%" scripts\calistir.py
 exit /b 0
 
@@ -217,6 +212,23 @@ exit /b 0
 echo Sifre DEGISMEDI. Eski sifre gecerli.
 exit /b %SONUC%
 
+:guncelle
+"%PY%" scripts\guncelle.py --durum
+echo.
+set "GSEC="
+set /p "GSEC=  [A]c: surekli guncel kalsin  [H]ayir: kapat  [K]ur (simdi)  [B]ak  [G]eri al  [Enter]=Cik: "
+if defined GSEC set "GSEC=%GSEC:"=%"
+if /i "%GSEC%"=="a" "%PY%" scripts\guncelle.py --ac
+if /i "%GSEC%"=="h" "%PY%" scripts\guncelle.py --kapat
+if /i "%GSEC%"=="k" "%PY%" scripts\guncelle.py --uygula
+if /i "%GSEC%"=="b" "%PY%" scripts\guncelle.py
+if /i "%GSEC%"=="g" "%PY%" scripts\guncelle.py --geri-al
+exit /b 0
+
+:arackontrol
+"%PY%" scripts\arac_kontrol.py
+exit /b 0
+
 :apitest
 echo === 1. YEREL deneme: demo kayitlar eklenir, API denenir ===
 "%PY%" scripts\entegrasyon_deneme.py
@@ -251,6 +263,15 @@ exit /b %errorlevel%
 :domain
 "%PY%" scripts\domain_bagla.py
 set "SONUC=%errorlevel%"
+if not "%SONUC%"=="0" exit /b %SONUC%
+echo Uygulama yeniden baslatiliyor...
+call :yeniden_baslat
+exit /b 0
+
+:ozellestir
+"%PY%" scripts\ozellestir.py
+set "SONUC=%errorlevel%"
+if "%SONUC%"=="3" exit /b 0
 if not "%SONUC%"=="0" exit /b %SONUC%
 echo Uygulama yeniden baslatiliyor...
 call :yeniden_baslat
@@ -313,3 +334,11 @@ exit /b %errorlevel%
 :kaldir_yok
 echo install\kaldir.ps1 bulunamadi.
 exit /b 1
+
+:port_oku
+rem .env'deki DINLE_PORT (kurulum 5000 doluysa baska port secer); yoksa 5000
+set "PORT=5000"
+if not exist "%KOK%\.env" exit /b 0
+for /f "usebackq tokens=2 delims==" %%p in (`findstr /b /c:"DINLE_PORT=" "%KOK%\.env"`) do set "PORT=%%p"
+set "PORT=%PORT: =%"
+exit /b 0

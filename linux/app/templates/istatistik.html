@@ -7,7 +7,7 @@
 .bar-g{background:#0d6efd}.bar-t{background:#198754}
 .nav-pills .nav-link{font-weight:600;border:1px solid #cfd8e3;padding:.5rem .4rem}
 </style>
-<h4 class="mb-3 d-flex justify-content-between align-items-center gap-2"><span>📊 İstatistik</span><a class="btn btn-outline-secondary btn-satir text-nowrap" href="{{url_for('hareketler')}}">🕘 Hareketler</a></h4>
+<h2 class="h4 mb-3 d-flex justify-content-between align-items-center gap-2"><span>📊 İstatistik</span><a class="btn btn-outline-secondary btn-satir text-nowrap" href="{{url_for('hareketler')}}">🕘 Hareketler</a></h2>
 
 <ul class="nav nav-pills nav-fill mb-3 flex-nowrap gap-1" id="ist-sekmeler" role="tablist">
   <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#ozet" type="button">Özet{% if bekleyen %} <span class="badge text-bg-danger">{{bekleyen|length}}</span>{% endif %}</button></li>
@@ -28,7 +28,7 @@
     <div class="list-group list-group-flush">
     {% for b in bekleyen %}<div class="list-group-item py-3">
       <div class="d-flex justify-content-between align-items-baseline"><b class="fs-5">{{b.plaka|plaka_goster}}</b><span class="text-danger fw-bold">⏳ {{b.gun}} gün</span></div>
-      <div>{{b.ad_soyad}} · <span class="small-muted">{{b.durum}}{% if b.gelis_nedeni %} · {{b.gelis_nedeni}}{% endif %}</span></div>
+      <div>{{b.ad_soyad}} · <span class="small-muted">{{b.durum}}{% set isl=b.yapilan_islem or b.gelis_nedeni %}{% if isl %} · {{isl}}{% endif %}</span></div>
       <div class="d-flex gap-2 mt-2">{% if b.telefon %}<a class="btn btn-outline-secondary btn-satir" href="tel:{{b.telefon}}" aria-label="Ara: {{b.ad_soyad}}">📞 Ara</a>{% endif %}<a class="btn btn-outline-primary btn-satir flex-fill" href="{{url_for('is_emri_duzenle',is_emri_id=b.id)}}">İş emrini aç</a></div>
     </div>{% endfor %}
     </div></div>
@@ -36,7 +36,7 @@
 
   <div class="card shadow-sm"><div class="card-body">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-      <h5 class="h6 mb-0">Dönem</h5>
+      <h3 class="h6 mb-0">Dönem</h3>
       <div class="btn-group donem-grup w-100" role="group">
         {% for k,e in [('bugun','Bugün'),('7','7 gün'),('30','30 gün'),('ay','Bu ay')] %}<a class="btn {{ 'btn-primary' if donem==k else 'btn-outline-primary' }}" href="{{url_for('istatistik',donem=k)}}">{{e}}</a>{% endfor %}
       </div>
@@ -54,11 +54,15 @@
 <!-- BAKIM HATIRLATMA -->
 <div class="tab-pane fade" id="bakim">
   <div class="card border-info"><div class="card-header fw-semibold">🔧 Son bakımından {{bakim_ay}} ay geçen araçlar ({{bakim|length}})</div>
-    {% if bakim %}<div class="table-responsive"><table class="table mb-0 align-middle"><tr><th>Plaka</th><th>Müşteri</th><th>Araç</th><th>Son bakım</th><th></th></tr>
-    {% for a in bakim %}<tr><td class="text-nowrap fw-semibold">{{a.plaka|plaka_goster}}</td><td>{{a.ad_soyad}}{% if a.telefon %}<div class="small-muted">{{a.telefon|tel_goster}}</div>{% endif %}</td><td>{{a.marka or ''}} {{a.model or ''}}</td><td class="text-nowrap">{{a.son}}<div class="small-muted">{{a.ay}} ay önce</div></td>
-      <td class="text-nowrap">{% set w=a|wa_bakim %}{% if w %}<a class="btn btn-sm btn-success" target="_blank" rel="noopener" href="{{w}}">WhatsApp</a> {% endif %}
-        <form class="d-inline" method="post" action="{{url_for('arac_hatirlatildi',arac_id=a.id)}}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary" title="30 gün listede çıkmaz">Hatırlattım</button></form></td></tr>{% endfor %}
-    </table></div>
+    {% if bakim %}<div class="list-group list-group-flush">
+    {% for a in bakim %}<div class="list-group-item">
+      <div class="d-flex justify-content-between align-items-baseline gap-2"><div><span class="fw-bold fs-5">{{a.plaka|plaka_goster}}</span> <span class="small-muted">{{a.marka or ''}} {{a.model or ''}}</span></div><span class="badge text-bg-warning flex-shrink-0">{{a.ay}} ay</span></div>
+      <div class="small">{{a.ad_soyad}}{% if a.telefon %} · <span class="text-nowrap">{{a.telefon|tel_goster}}</span>{% endif %}</div>
+      <div class="small-muted">Son bakım: {{a.son|tarih}}</div>
+      <div class="d-flex gap-2 mt-2">{% set w=a|wa_bakim %}{% if w %}<a class="btn btn-sm btn-success flex-fill" target="_blank" rel="noopener" href="{{w}}">WhatsApp</a>{% endif %}
+        <form class="flex-fill d-flex" method="post" action="{{url_for('arac_hatirlatildi',arac_id=a.id)}}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary flex-fill" title="30 gün listede çıkmaz">Hatırlattım</button></form></div>
+    </div>{% endfor %}
+    </div>
     <div class="card-footer small-muted">Listeye, iş emrinde "periyodik" veya "yağ" geçen işi olan araçlar girer. Açık iş emri olan araçlar gösterilmez.</div>
     {% else %}<div class="card-body text-muted">Şu an hatırlatılacak araç yok.</div>{% endif %}
   </div>
