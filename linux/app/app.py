@@ -533,6 +533,7 @@ def disa_aktar_csv(tur):
 @app.route('/musteriler/ekle',methods=['POST'])
 @login_required
 def musteri_ekle():
+    if not request.form.get('ad_soyad','').strip(): flash('Ad soyad boş bırakılamaz.','danger'); return redirect(url_for('musteriler'))     # yeni müşteride ad soyad zorunlu
     v,hata=musteri_form_oku(request.form)
     if hata: flash(hata,'danger'); return redirect(url_for('musteriler'))
     t=now(); db=get_db(); db.execute('INSERT INTO musteriler(ad_soyad,telefon,eposta,adres,notlar,olusturuldu_at,guncellendi_at) VALUES(?,?,?,?,?,?,?)',(v['ad_soyad'],v['telefon'],v['eposta'],v['adres'],v['notlar'],t,t)); db.commit(); log_olay('Müşteri eklendi'); flash('Müşteri eklendi.','success'); return redirect(url_for('musteriler'))

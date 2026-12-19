@@ -240,6 +240,12 @@ class AkisSayfalari(unittest.TestCase):
         r = self.post("/musteriler/ekle", {"ad_soyad": "Yeni Musteri", "telefon": "0532 000 00 00"})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(self.query("SELECT COUNT(*) FROM musteriler WHERE ad_soyad='YENİ MUSTERI' OR ad_soyad LIKE 'YEN%'")[0][0], 1)
+        onceki = self.query("SELECT COUNT(*) FROM musteriler")[0][0]                 # yeni müşteride ad soyad zorunlu: boş / yalnız boşluk kaydedilmez
+        for bos in ("", "   "):
+            r = self.post("/musteriler/ekle", {"ad_soyad": bos, "telefon": "0532 000 00 01"})
+            self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.query("SELECT COUNT(*) FROM musteriler")[0][0], onceki)
+        self.assertIn("AD SOYAD *", self.client.get("/musteriler").get_data(as_text=True))
 
 
     # ---- Araç kimliği koruması (plaka = araç kimliği) ----
