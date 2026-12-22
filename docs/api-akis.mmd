@@ -1,0 +1,21 @@
+flowchart LR
+  classDef a fill:#eaeafe,stroke:#8b5cf6,color:#1f2933
+  classDef ok fill:#e8f5ee,stroke:#1f8f5f,color:#141615
+  classDef bek fill:#fff3bf,stroke:#d9a400,color:#141615
+  USTA["Usta aracı Servis Defteri'nde açar<br/>(plaka + km, iş emri + etiket)"]:::a
+  MUH["Muhasebe programı servisi işler<br/>POST /api/v1/is-emirleri<br/>kayit_no · plaka · km · yapilan_islem · durum<br/>(+ ziyaret_no · belge alanları)"]:::a
+  VAR{"Bu kayit_no<br/>daha önce geldi mi?"}:::a
+  AYNI["Aynı içerik → 200 tekrar<br/>(hiçbir şey değişmez)"]:::ok
+  DUZELT{"Düzeltme:<br/>plaka aynı mı?"}:::a
+  GUNC["200 guncellendi<br/>bağlı iş emri güncellenir (409 yok)<br/>Tamamlandı iş emri yeniden açılmaz"]:::ok
+  ESLES{"Güvenle eşleşti mi?<br/>açık iş emri · km · ≤5 gün<br/>veya ziyaret_no + aynı plaka"}:::a
+  EV["200 eşleşti<br/>işlem · durum · marka/model · eksik bilgi"]:::ok
+  BEK["202 → 🔗 Dış sistem → Karar bekleyen<br/>usta seçer: Bu iş emrine bağla /<br/>Yeni iş emri aç / Yoksay"]:::bek
+  USTA --> MUH --> VAR
+  VAR -->|"evet, aynı"| AYNI
+  VAR -->|"evet, farklı içerik"| DUZELT
+  DUZELT -->|"aynı plaka"| GUNC
+  DUZELT -->|"farklı plaka"| BEK
+  VAR -->|"hayır"| ESLES
+  ESLES -->|"evet"| EV
+  ESLES -->|"hayır"| BEK

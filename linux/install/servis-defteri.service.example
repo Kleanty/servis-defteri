@@ -1,0 +1,44 @@
+# systemd servisi şablonu. install/kurulum.sh bunu SENİN kullanıcı adın ve klasörünle otomatik üretir
+# (install/servis-defteri.service). Elle kuracaksan KULLANICI ve DIZIN yerlerini değiştir.
+[Unit]
+Description=Servis Defteri - oto servis yonetimi
+After=network-online.target
+Wants=network-online.target
+# Sürekli yeniden başlama döngüsünü sınırla: 10 dakikada 6 başarısız denemeden sonra systemd vazgeçer ('failed' görünür; ./servis durum / rapor)
+StartLimitIntervalSec=600
+StartLimitBurst=6
+
+[Service]
+Type=simple
+User=KULLANICI
+# USB etiket yazıcısına (doğrudan USB veya /dev/usb/lp0) yazabilmek için servis 'lp' grubunun yetkisiyle çalışır
+SupplementaryGroups=lp
+WorkingDirectory=DIZIN
+EnvironmentFile=-DIZIN/.env
+# Varsayılan: yalnızca bu makineden (aynı bilgisayardaki ters vekil / tünel) erişilir.
+# Vekil BAŞKA bir makinedeyse .env içine bu makinenin ÖZEL ağ IP'sini yaz (ör. DINLE_ADRES=192.168.1.20) ve
+# güvenlik duvarında 5000 portuna yalnızca vekilin IP'sinden izin ver. İnternete doğrudan açmak için 0.0.0.0 KULLANMA.
+Environment=DINLE_ADRES=127.0.0.1
+Environment=DINLE_PORT=5000
+# Waitress varsayılanda X-Forwarded-Proto/-For başlıklarını siler; uygulama bunlara yalnızca güvenilir vekilden (TRUSTED_PROXY_IPS) bakar,
+# bu yüzden --no-clear-untrusted-proxy-headers şart (yoksa API "HTTPS gerekli" der, tüm istemciler 127.0.0.1 görünür).
+Environment=PYTHONPATH=DIZIN/app
+# Geçersiz DINLE_PORT/.env değeri: açık hata + çıkış kodu 78; 78 ile biten serviste yeniden deneme YAPILMAZ
+ExecStartPre=DIZIN/venv/bin/python DIZIN/scripts/ayar_kontrol.py
+ExecStart=DIZIN/venv/bin/waitress-serve --host=${DINLE_ADRES} --port=${DINLE_PORT} --threads=4 --no-clear-untrusted-proxy-headers app:app
+Restart=on-failure
+RestartSec=10
+RestartPreventExitStatus=78
+
+# Sertleştirme: uygulama ele geçirilse bile sisteme zarar vermesini zorlaştırır
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=DIZIN/data
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

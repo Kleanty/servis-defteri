@@ -1,0 +1,12 @@
+# Otomatik güncelleme işi (GitHub'da yeni sürüm varsa kurar). install/kurulum.sh bunu KULLANICI ve DIZIN ile üretir.
+# root olarak çalışır: uygulamayı durdurup başlatabilmek için. .env içinde GUNCELLEME_DEPO boşsa hiçbir şey yapmaz.
+[Unit]
+Description=Servis Defteri - otomatik guncelleme kontrolu
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=DIZIN
+ExecStart=DIZIN/venv/bin/python DIZIN/scripts/guncelle.py --otomatik
+TimeoutStartSec=30min

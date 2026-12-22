@@ -1,0 +1,12 @@
+# Satir sonlari: Windows betikleri CRLF, Linux betikleri LF (yanlis satir sonu .bat/.sh dosyalarini bozar)
+* text=auto
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.sh text eol=lf
+servis text eol=lf
+*.example text eol=lf
+*.rules text eol=lf
+*.png binary
+*.stl binary
+*.pdf binary
+*.zip binary
