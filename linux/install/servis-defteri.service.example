@@ -25,7 +25,7 @@ Environment=DINLE_PORT=5000
 Environment=PYTHONPATH=DIZIN/app
 # Geçersiz DINLE_PORT/.env değeri: açık hata + çıkış kodu 78; 78 ile biten serviste yeniden deneme YAPILMAZ
 ExecStartPre=DIZIN/venv/bin/python DIZIN/scripts/ayar_kontrol.py
-ExecStart=DIZIN/venv/bin/waitress-serve --host=${DINLE_ADRES} --port=${DINLE_PORT} --threads=4 --no-clear-untrusted-proxy-headers app:app
+ExecStart=DIZIN/venv/bin/waitress-serve --host=${DINLE_ADRES} --port=${DINLE_PORT} --threads=4 --max-request-body-size=1048576 --no-clear-untrusted-proxy-headers app:app
 Restart=on-failure
 RestartSec=10
 RestartPreventExitStatus=78

@@ -44,7 +44,7 @@ def main():
     while True:
         basla = time.time()
         try:
-            serve(A.app, host=host, port=port, threads=4, clear_untrusted_proxy_headers=False)   # vekil başlıklarını (X-Forwarded-*) uygulamaya ilet; güvenilirliği uygulama denetler
+            serve(A.app, host=host, port=port, threads=4, max_request_body_size=1048576, clear_untrusted_proxy_headers=False)   # vekil başlıklarını (X-Forwarded-*) uygulamaya ilet; güvenilirliği uygulama denetler
             return
         except KeyboardInterrupt:
             return

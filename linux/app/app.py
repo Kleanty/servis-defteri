@@ -7,7 +7,7 @@ from flask import Flask, make_response, render_template, request, redirect, url_
 from itsdangerous import URLSafeSerializer, BadSignature
 from config import APP_PASSWORD_HASH, BACKUP_DIR, BASE_DIR, DB_PATH, SECRET_KEY, env_sayi, port_oku
 from database import close_db, get_db, init_db
-from security import clear_failed_attempts, client_ip, csrf_protect, csrf_token, request_scheme, reserve_login_attempt
+from security import clear_failed_attempts, client_ip, csrf_protect, csrf_token, limit_anahtari, request_scheme, reserve_login_attempt
 from services import istatistik_verileri
 from time_utils import app_timezone, local_now, to_local_naive
 os.umask(0o077)      # veritabanı, log ve yedek dosyaları yalnız çalıştıran kullanıcıya açık (0600/0700)
@@ -398,7 +398,7 @@ def hasar_temizle(ham):
     try: v=json.loads(ham) if isinstance(ham,str) and ham.strip() and len(ham)<4000 else {}
     except ValueError: return None
     if not isinstance(v,dict): return None
-    c={k:[v[k][0],v[k][1]] for k in HASAR_ETIKET if isinstance(v.get(k),(list,tuple)) and len(v[k])==2 and v[k][0] in HASAR_TUR and v[k][1] in HASAR_SIDDET}
+    c={k:[v[k][0],v[k][1]] for k in HASAR_ETIKET if isinstance(v.get(k),(list,tuple)) and len(v[k])==2 and isinstance(v[k][0],str) and isinstance(v[k][1],str) and v[k][0] in HASAR_TUR and v[k][1] in HASAR_SIDDET}
     return json.dumps(c,ensure_ascii=False,separators=(',',':')) if c else None
 @app.template_filter('hasar_liste')
 def hasar_liste(ham):
@@ -431,11 +431,11 @@ def login():
     ip=client_ip()
     if request.method=='GET' and giris_var(): return redirect(url_for('dashboard'))
     if request.method=='POST':
-        if not reserve_login_attempt(get_db(),ip):
+        if not reserve_login_attempt(get_db(),limit_anahtari(ip)):
             flash('Çok fazla yanlış deneme yaptın. 1 dakika bekleyip tekrar dene.','danger')
             return render_template('login.html')
         if verify_password(request.form.get('sifre','')):
-            clear_failed_attempts(get_db(),ip)
+            clear_failed_attempts(get_db(),limit_anahtari(ip))
             session.clear(); session.permanent=True; session['giris_yapildi']=True; session['sv']=_oturum_imza()   # eski oturum içeriğini at (session fixation)
             log_olay('Giriş başarılı')
             return redirect(url_for('dashboard'))
@@ -582,6 +582,7 @@ def araclar():
 def arac_ekle():
     f=request.form; p=temiz_plaka(f.get('plaka','')); mid=f.get('musteri_id','')
     if not p or not mid: flash('Plaka ve müşteri zorunludur.','danger'); return redirect(url_for('araclar'))
+    if len(p)>12: flash('Plaka çok uzun.','danger'); return redirect(url_for('araclar'))
     if not get_db().execute('SELECT 1 FROM musteriler WHERE id=?',(mid,)).fetchone(): flash('Seçilen müşteri bulunamadı.','danger'); return redirect(url_for('araclar'))
     if not f.get('ozel_plaka') and not PLAKA_RE.match(p): flash('Plaka biçimi geçersiz. Örnek: 35 ABC 123. Özel/yabancı plakaysa kutuyu işaretle.','danger'); return redirect(url_for('araclar'))
     yakit=f.get('yakit_tipi','').strip(); t=now(); db=get_db()
@@ -606,6 +607,7 @@ def arac_duzenle(arac_id):
     if request.method=='POST':
         f=request.form; p=temiz_plaka(f.get('plaka','')); yakit=f.get('yakit_tipi','').strip()
         if not p: flash('Plaka zorunludur.','danger'); return redirect(url_for('arac_duzenle',arac_id=arac_id))
+        if len(p)>12: flash('Plaka çok uzun.','danger'); return redirect(url_for('arac_duzenle',arac_id=arac_id))
         if not db.execute('SELECT 1 FROM musteriler WHERE id=?',(f.get('musteri_id'),)).fetchone(): flash('Seçilen müşteri bulunamadı.','danger'); return redirect(url_for('arac_duzenle',arac_id=arac_id))
         if not f.get('ozel_plaka') and not PLAKA_RE.match(p): flash('Plaka biçimi geçersiz. Örnek: 35 ABC 123. Özel/yabancı plakaysa kutuyu işaretle.','danger'); return redirect(url_for('arac_duzenle',arac_id=arac_id))
         eski_p=temiz_plaka(a['plaka'])
@@ -618,7 +620,7 @@ def arac_duzenle(arac_id):
             flash('Araç güncellendi.','success'); return redirect(_geri_url(request.values.get('geri')) or url_for('arac_detay',arac_id=arac_id))
         except sqlite3.IntegrityError: flash(f'{plaka_goster(p)} plakası başka bir araçta kayıtlı.','danger'); return redirect(url_for('arac_duzenle',arac_id=arac_id))
     kayitlar=db.execute('SELECT id,durum,gelis_at,gidis_at,giris_km,COALESCE(NULLIF(yapilan_islem,\'\'),NULLIF(gelis_nedeni,\'\'),\'-\') islem FROM is_emirleri WHERE arac_id=? ORDER BY gelis_at DESC,id DESC',(arac_id,)).fetchall()
-    return render_template('arac_duzenle.html',kayitlar=kayitlar,a=a,geri=_geri_url(request.values.get('geri')),musteri_listesi=db.execute('SELECT id,ad_soyad FROM musteriler ORDER BY ad_soyad').fetchall())
+    return render_template('arac_duzenle.html',ozel_plaka=not PLAKA_RE.match(temiz_plaka(a['plaka'])),kayitlar=kayitlar,a=a,geri=_geri_url(request.values.get('geri')),musteri_listesi=db.execute('SELECT id,ad_soyad FROM musteriler ORDER BY ad_soyad').fetchall())
 @app.route('/araclar/sil/<int:arac_id>',methods=['POST'])
 @login_required
 def arac_sil(arac_id):
@@ -728,9 +730,15 @@ def _not_sigdir(n,sinir=2000):
     """İş emri notu sınıra sığmıyorsa en ESKİ ' | ' parçaları atılır (yeni gelen bilgi kaybolmasın); tek parça büyükse sondan kısaltılır."""
     while len(n)>sinir and ' | ' in n: n=n.split(' | ',1)[1]
     return n[:sinir]
+def _json_ham():
+    """İstek gövdesini JSON olarak oku; bozuk ya da çok derin iç içe (RecursionError) ise None döner, çökmez."""
+    try: return request.get_json(silent=True)
+    except RecursionError: return None
+def _json_govde():
+    d=_json_ham(); return d if isinstance(d,dict) else {}
 def _geri_url(v):
     # Kaydet/Vazgeç sonrası "geldiği ekrana dön": yalnız bilinen iç adresler kabul edilir (açık yönlendirme olmasın)
-    if not isinstance(v,str) or len(v)>100 or '//' in v: return None
+    if not isinstance(v,str) or len(v)>100 or '//' in v or re.search(r'[\x00-\x1f\x7f]',v): return None
     return v if (v.startswith('/arac/') or _GERI_RE.fullmatch(v)) else None
 def _ent_belgeler(db,is_emri_id):
     """İş emrine bağlı muhasebe belgeleri (yalnızca gösterim): eşleşmiş/açılmış kayıtlar, belge tarihine göre."""
@@ -752,7 +760,7 @@ def is_emri_duzenle(is_emri_id):
     if request.method=='POST':
         f=request.form; ga=f.get('gelis_at') or i['gelis_at']; gi=f.get('gidis_at') or None; durum=f.get('durum')
         if durum not in DURUM_SECENEKLERI: flash('Geçersiz durum.','danger'); return redirect(url_for('is_emri_duzenle',is_emri_id=is_emri_id,geri=geri))
-        if not db.execute('SELECT 1 FROM araclar WHERE id=?',(f.get('arac_id'),)).fetchone(): flash('Geçersiz araç.','danger'); return redirect(url_for('is_emri_duzenle',is_emri_id=is_emri_id,geri=geri))
+        if not str(f.get('arac_id','')).isdigit() or not db.execute('SELECT 1 FROM araclar WHERE id=?',(f.get('arac_id'),)).fetchone(): flash('Geçersiz araç.','danger'); return redirect(url_for('is_emri_duzenle',is_emri_id=is_emri_id,geri=geri))
         ga=_zaman_duzelt(ga); gi=_zaman_duzelt(gi) if gi else None
         if not ga or (f.get('gidis_at') and not gi): flash('Tarih/saat biçimi geçersiz.','danger'); return redirect(url_for('is_emri_duzenle',is_emri_id=is_emri_id,geri=geri))
         if durum=='Tamamlandı' and not gi: gi=now()      # tamamlandıysa teslim zamanı boş kalmasın
@@ -761,7 +769,7 @@ def is_emri_duzenle(is_emri_id):
         if not km and i['giris_km'] not in (None,''): flash('Giriş KM zorunludur.','danger'); return redirect(url_for('is_emri_duzenle',is_emri_id=is_emri_id,geri=geri))   # km yalnız iş emrinde zaten boşsa boş bırakılabilir (ör. muhasebeden km'siz gelen kayıt)
         if km and len(str(int(km)))>7: flash('Giriş KM çok büyük görünüyor, kontrol et.','danger'); return redirect(url_for('is_emri_duzenle',is_emri_id=is_emri_id,geri=geri))
         km=str(int(km)) if km else None
-        db.execute('''UPDATE is_emirleri SET arac_id=?,gelis_at=?,giris_km=?,gidis_at=?,gelis_nedeni=?,yapilan_islem=?,durum=?,notlar=?,guncellendi_at=?,tarih=?,hasar=? WHERE id=?''',(f.get('arac_id'),ga,km,gi,(f['gelis_nedeni'] if 'gelis_nedeni' in f else (i['gelis_nedeni'] or '')).strip()[:500],f.get('yapilan_islem','').strip()[:1000] or None,durum,f.get('notlar','').strip()[:1000],now(),ga[:10],hasar_temizle(f.get('hasar')),is_emri_id))
+        db.execute('''UPDATE is_emirleri SET arac_id=?,gelis_at=?,giris_km=?,gidis_at=?,gelis_nedeni=?,yapilan_islem=?,durum=?,notlar=?,guncellendi_at=?,tarih=?,hasar=? WHERE id=?''',(f.get('arac_id'),ga,km,gi,(f['gelis_nedeni'] if 'gelis_nedeni' in f else (i['gelis_nedeni'] or '')).strip()[:500],f.get('yapilan_islem','').strip()[:1000] or None,durum,f.get('notlar','').strip()[:2000],now(),ga[:10],hasar_temizle(f.get('hasar')),is_emri_id))
         for aid_ in {i['arac_id'],int(f.get('arac_id'))}: arac_km_guncelle(db,aid_)
         db.commit(); log_olay(f'İş emri #{is_emri_id} düzenlendi'); flash('İş emri güncellendi.','success'); return redirect(geri or url_for('is_emirleri'))
     ust=db.execute('SELECT a.id,a.plaka,a.marka,a.model,m.ad_soyad,m.telefon FROM araclar a JOIN musteriler m ON m.id=a.musteri_id WHERE a.id=?',(i['arac_id'],)).fetchone()
@@ -961,13 +969,13 @@ def islem_ekle_kaydet(db,ham):
 @app.route('/api/islem-ekle',methods=['POST'])
 @api_login_required
 def api_islem_ekle():
-    hata,ad,yeni=islem_ekle_kaydet(get_db(),(request.get_json(silent=True) or {}).get('ad'))
+    hata,ad,yeni=islem_ekle_kaydet(get_db(),_json_govde().get('ad'))
     if hata: return jsonify(ok=False,hata=hata),400
     return jsonify(ok=True,ad=ad,yeni=yeni)
 @app.route('/api/islem-sil',methods=['POST'])
 @api_login_required
 def api_islem_sil():
-    ad=re.sub(r'\s+',' ',((request.get_json(silent=True) or {}).get('ad') or '')).strip()
+    ad=_json_govde().get('ad'); ad=re.sub(r'\s+',' ',ad).strip() if isinstance(ad,str) else ''
     if not ad: return jsonify(ok=False,hata='Geçersiz işlem.'),400
     db=get_db(); c=db.execute('DELETE FROM ozel_islem WHERE ad=? COLLATE NOCASE',(ad,))
     db.commit()
@@ -1352,7 +1360,7 @@ def _ent_giris():
     g.ent_cid=_ent_cid()
     sema=request_scheme()
     if ENT_HTTPS_ZORUNLU and sema=='http': return _ent_cevap(dict(ok=False,kod='HTTPS_REQUIRED',hata='Bu API yalnızca HTTPS ile kullanılır. https://… adresini kullanın (API anahtarı düz http ile gönderilmemelidir). Tünel/vekil arkasındaysanız vekil X-Forwarded-Proto: https göndermeli ve vekil adresi .env içindeki TRUSTED_PROXY_IPS ile güvenilmelidir (aynı bilgisayardaki vekil varsayılan olarak güvenilir).'),400)
-    ip=client_ip(); simdi=time.time()
+    ip=limit_anahtari(client_ip()); simdi=time.time()      # IPv6 /64'e indirgenir
     if len(_ent_hatali)>500:                                   # eski IP kayıtları birikmesin (bellek sınırı)
         for _k in [k for k,t in _ent_hatali.items() if not t or simdi-t[-1]>=300]: _ent_hatali.pop(_k,None)
     _ent_hatali[ip]=[t for t in _ent_hatali.get(ip,[]) if simdi-t<300]
@@ -1411,7 +1419,7 @@ def _ent_var_olan(db,var,v,t,eski_yol=True):
 def ent_is_emri():
     kapi=_ent_giris()
     if kapi is not None: return kapi
-    d=request.get_json(silent=True)
+    d=_json_ham()
     if not isinstance(d,dict): d=request.values.to_dict()      # JSON yoksa düz form alanları da kabul
     dene=_dogru(request.args.get('dene')) or _dogru(d.get('dene')); d.pop('dene',None)
     g.ent_dene=dene                                            # deneme modu: tüm karar mantığı çalışır, hiçbir şey yazılmaz (en sonda geri alınır)

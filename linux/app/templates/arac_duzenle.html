@@ -7,7 +7,7 @@
   <div class="row g-2">
     <div class="col-12 col-md-4"><label class="form-label" for="plaka-alan">Plaka</label>
       <input class="form-control fw-bold" id="plaka-alan" name="plaka" data-kural="plaka" data-ozel="#ozel-alan" value="{{a.plaka|plaka_goster}}" required maxlength="14" autocapitalize="characters" spellcheck="false">
-      <div class="form-check mt-1"><input class="form-check-input" type="checkbox" name="ozel_plaka" value="1" id="ozel-alan"><label class="form-check-label small-muted" for="ozel-alan">Özel / yabancı plaka</label></div>
+      <div class="form-check mt-1"><input class="form-check-input" type="checkbox" name="ozel_plaka" value="1" id="ozel-alan"{% if ozel_plaka %} checked{% endif %}><label class="form-check-label small-muted" for="ozel-alan">Özel / yabancı plaka</label></div>
       <div class="form-check mt-1"><input class="form-check-input" type="checkbox" name="plaka_degisim_onay" value="1" id="plaka-onay"><label class="form-check-label small-muted" for="plaka-onay">Plakayı değiştiriyorsam: bu aynı araç (yazım düzeltmesi); geçmişi ve QR yeni plakaya ait olur</label></div></div>
     <div class="col-6 col-md-4"><label class="form-label">Marka</label>{{ marka_sec(a.marka or '') }}</div>
     <div class="col-6 col-md-4"><label class="form-label" for="a_model">Model</label><input class="form-control" id="a_model" name="model" value="{{a.model or ''}}" maxlength="40"></div>

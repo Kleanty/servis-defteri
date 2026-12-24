@@ -62,6 +62,16 @@ def client_ip():
         return remote_addr
 
 
+def limit_anahtari(ip):
+    """Deneme sınırı için sayaç anahtarı: IPv4 olduğu gibi, IPv6 /64 ağına indirgenir (aynı /64 içinde adres değiştirerek sınır aşılamasın).
+    Günlük ve hareket kaydı gerçek adresi tutmaya devam eder."""
+    try:
+        a = ipaddress.ip_address(str(ip))
+        return str(ipaddress.ip_network(f'{a}/64', strict=False)) if a.version == 6 else str(a)
+    except ValueError:
+        return str(ip)
+
+
 def request_scheme():
     if not _trusted_proxy(request.remote_addr):
         return request.scheme

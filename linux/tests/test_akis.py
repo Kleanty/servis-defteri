@@ -116,6 +116,47 @@ class AkisSayfalari(unittest.TestCase):
         self.assertEqual(self.post("/is-emirleri/hizli", {k: v for k, v in veri.items() if k != "form_id"}).status_code, 302)
         self.assertEqual(self.query("SELECT COUNT(*) FROM is_emirleri")[0][0], 3)
 
+    def test_dis_denetim_duzeltmeleri(self):
+        import json as _json
+        sec = sys.modules["security"]
+        # IPv6: aynı /64 içindeki adresler tek sayaç anahtarı; IPv4 aynen
+        self.assertEqual(sec.limit_anahtari("2001:db8:1:2::1"), sec.limit_anahtari("2001:db8:1:2:ffff::9"))
+        self.assertNotEqual(sec.limit_anahtari("2001:db8:1:2::1"), sec.limit_anahtari("2001:db8:1:3::1"))
+        self.assertEqual(sec.limit_anahtari("203.0.113.7"), "203.0.113.7")
+        # elektrik kesintisine karşı tam senkron yazma
+        with self.application.app.app_context():
+            self.assertEqual(self.application.get_db().execute("PRAGMA synchronous").fetchone()[0], 2)
+        # özel/yabancı plakalı kayıtlı araç: düzenleme sayfasında kutu işaretli gelir (aksi halde Kaydet kapanıyordu)
+        self.post("/is-emirleri/hizli", {"plaka": "AB123", "ozel_plaka": "1", "giris_km": "10", "gelis_nedeni": "Yağ", "musteri_ad": "Ozel Plaka", "telefon": "0532 111 22 34"})
+        aid = self.query("SELECT id FROM araclar WHERE plaka='AB123'")[0][0]
+        self.assertIn('id="ozel-alan" checked', self.client.get(f"/araclar/duzenle/{aid}").get_data(as_text=True))
+        # çok uzun plaka araç kaydında da reddedilir
+        mid = self.query("SELECT musteri_id FROM araclar WHERE id=?", (aid,))[0][0]
+        r = self.post("/araclar/ekle", {"plaka": "A" * 300, "ozel_plaka": "1", "musteri_id": str(mid)})
+        self.assertEqual(self.query("SELECT COUNT(*) FROM araclar WHERE length(plaka)>12")[0][0], 0)
+        # iş emri düzenleme: 500 yerine düzgün yanıt, 2000 karaktere kadar not kesilmeden kalır
+        self._hizli("34 DNM 001")
+        ie = self.query("SELECT id FROM is_emirleri ORDER BY id DESC LIMIT 1")[0][0]
+        for kotu in ("1.0", "abc", "-1"):
+            r = self.post(f"/is-emirleri/duzenle/{ie}", {"arac_id": kotu, "gelis_nedeni": "x", "durum": "Beklemede", "giris_km": "10"})
+            self.assertEqual(r.status_code, 302, kotu)
+        arac = self.query("SELECT arac_id FROM is_emirleri WHERE id=?", (ie,))[0][0]
+        uzun = "n" * 1500
+        r = self.post(f"/is-emirleri/duzenle/{ie}", {"arac_id": str(arac), "gelis_nedeni": "x", "durum": "Beklemede", "giris_km": "10", "notlar": uzun})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(len(self.query("SELECT notlar FROM is_emirleri WHERE id=?", (ie,))[0][0]), 1500)
+        # geri parametresinde satır sonu 500 vermez
+        r = self.post(f"/is-emirleri/duzenle/{ie}", {"arac_id": str(arac), "gelis_nedeni": "x", "durum": "Beklemede", "giris_km": "10", "geri": "/arac/x\r\nX: y"})
+        self.assertEqual(r.status_code, 302); self.assertNotIn("\n", r.headers["Location"])
+        # hasar JSON'unda liste değeri 500 vermez
+        r = self.post("/is-emirleri/hizli", {"plaka": "34 HSR 002", "giris_km": "10", "gelis_nedeni": "x", "musteri_ad": "H", "telefon": "", "hasar": _json.dumps({"kaput": ["gocuk", []]})})
+        self.assertLess(r.status_code, 500)
+        # /api/islem-ekle ve -sil: nesne olmayan ya da çok derin JSON 500 vermez
+        baslik = {"X-CSRF-Token": self.csrf_token, "Content-Type": "application/json"}
+        for yol in ("/api/islem-ekle", "/api/islem-sil"):
+            for govde in ("[1]", '"abc"', '{"ad":123}', "[" * 100000 + "]" * 100000):
+                self.assertLess(self.client.post(yol, data=govde, headers=baslik).status_code, 500, (yol, govde[:10]))
+
     def test_yeni_is_emri_ayri_sayfa_ve_eski_baglantilar(self):
         r = self.client.get("/yeni?plaka=35ABC123")
         self.assertEqual(r.status_code, 200)

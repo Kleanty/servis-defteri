@@ -13,7 +13,7 @@ def get_db():
         g.db = sqlite3.connect(current_app.config['DATABASE'], timeout=10)
         g.db.row_factory = sqlite3.Row
         g.db.execute('PRAGMA foreign_keys=ON')
-        g.db.execute('PRAGMA synchronous=NORMAL')
+        g.db.execute('PRAGMA synchronous=FULL')
     return g.db
 
 
