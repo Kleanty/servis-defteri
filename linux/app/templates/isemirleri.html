@@ -22,7 +22,7 @@
 <div class="row row-cols-1 row-cols-lg-2 g-2 mb-3">
 {% for i in kayitlar %}
 <div class="col"><div class="card h-100 shadow-sm kart-durum serit-{{durum_renk[i.durum]|replace('primary','devam')}}"><div class="card-body p-3 d-flex flex-column">
-  <div class="d-flex justify-content-between align-items-start gap-2">
+  <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
     <a class="text-decoration-none text-reset" href="{{url_for('arac_detay',arac_id=i.arac_id)}}"><div class="fs-3 fw-bold lh-1 text-nowrap">{{i.plaka|plaka_goster}} <span class="small-muted fs-6">›</span></div><div class="fw-semibold mt-1">{{i.ad_soyad}}</div></a>
     <span class="badge text-bg-{{durum_renk[i.durum]|replace('primary','devam')}} fs-6">{{i.durum}}</span>
   </div>

@@ -17,7 +17,7 @@
     <div class="col-6 col-md-3"><label class="form-label" for="a_renk">Renk</label><input class="form-control" id="a_renk" name="renk" placeholder="Örn: Beyaz" value="{{a.renk or ''}}" maxlength="30"></div>
   </div>
   <label class="form-label mt-2" for="a_notlar">Notlar</label>
-  <textarea class="form-control mb-2" id="a_notlar" name="notlar" rows="2" placeholder="Notlar">{{a.notlar or ''}}</textarea>
+  <textarea class="form-control mb-2" id="a_notlar" name="notlar" rows="2" maxlength="1000" placeholder="Notlar">{{a.notlar or ''}}</textarea>
   <div class="small-muted">QR kimliği değişmez. Oluşturma: {{a.olusturuldu_at|zaman}} · Son düzenleme: {{a.guncellendi_at|zaman}}</div>
   <div class="d-flex gap-2 mt-2"><button class="btn btn-primary btn-lg flex-fill">Kaydet</button><a class="btn btn-outline-secondary btn-lg" href="{{geri or url_for('arac_detay',arac_id=a.id)}}">Vazgeç</a></div>
 </form>

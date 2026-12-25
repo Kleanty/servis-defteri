@@ -88,6 +88,46 @@ class GuncelleTest(unittest.TestCase):
         c = sqlite3.connect(os.path.join(self.kok, 'data', 'servis.db')); self.assertEqual(c.execute('SELECT a FROM t').fetchone()[0], 'kayit1'); c.close()
         self.assertEqual(self.olay, ['durdur', 'baslat'])
 
+    def test_bozuk_zip_duzgun_hata_verir_ve_dokunmaz(self):
+        self.gh.zip = b'bu bir zip degil'
+        self.assertEqual(self.g.main(['--uygula']), 1)                    # traceback yerine temiz hata
+        self.assertEqual(self.oku('VERSION').strip(), '1.0.0'); self.assertEqual(self.olay, [])
+        self.assertEqual(json.load(open(os.path.join(self.kok, 'data', 'guncelleme', 'durum.json')))['durum'], 'hata')
+
+    def test_kopyalamada_VERSION_en_son_ve_eklenen_artimli(self):
+        yeni = os.path.join(self.dizin, 'yeni'); os.makedirs(os.path.join(yeni, 'app'))
+        for ad, ic in (('VERSION', '9.9.9\n'), ('a_ilk.txt', '1'), (os.path.join('app', 'app.py'), 'y=1\n'), ('z_son.txt', '2')):
+            open(os.path.join(yeni, ad), 'w').write(ic)
+        sira = []; gercek = shutil.copy2
+        self.g.shutil.copy2 = lambda k, h, *a, **kw: (sira.append(os.path.basename(k)), gercek(k, h, *a, **kw))[1]
+        try: eklenen = []; self.g.kopyala(yeni, eklenen)
+        finally: self.g.shutil.copy2 = gercek
+        self.assertEqual(sira[-1], 'VERSION')                              # yarım kalırsa eski sürüm numarası kalır, ertesi gece baştan denenir
+        self.assertEqual(sorted(eklenen), ['a_ilk.txt', 'z_son.txt'])
+
+    def test_constraints_degisince_pip_gerekir(self):
+        yeni = os.path.join(self.dizin, 'yeni2'); os.makedirs(yeni)
+        open(os.path.join(yeni, 'requirements.txt'), 'w').write('Flask==3.1.3\n'); open(os.path.join(yeni, 'constraints.txt'), 'w').write('Werkzeug==9.9\n')
+        self.assertTrue(self.g.pip_gerekli_mi(yeni))
+        open(os.path.join(self.kok, 'constraints.txt'), 'w').write('Werkzeug==9.9\n')
+        self.assertFalse(self.g.pip_gerekli_mi(yeni))
+
+    def test_geri_alinan_surum_otomatik_tekrar_denenmez(self):
+        self.saglik = False
+        self.assertEqual(self.g.main(['--otomatik']), 1)                   # başarısız -> geri alındı
+        self.assertEqual(self.oku('VERSION').strip(), '1.0.0')
+        self.saglik = True; self.olay.clear()
+        self.assertEqual(self.g.main(['--otomatik']), 0)                   # ertesi gece: aynı sürüm atlanır
+        self.assertEqual(self.olay, []); self.assertEqual(self.oku('VERSION').strip(), '1.0.0')
+        self.assertEqual(self.g.main(['--uygula']), 0)                     # elle istenirse kurulur
+        self.assertEqual(self.oku('VERSION').strip(), '1.1.0')
+        self.assertFalse(os.path.exists(self.g.BASARISIZ_DOSYA))           # başarıyla kurulunca kayıt silinir
+
+    def test_servis_durdurulamazsa_dosyalara_dokunulmaz(self):
+        self.g.durdur = lambda: False
+        self.assertEqual(self.g.main(['--uygula']), 1)
+        self.assertEqual(self.oku('VERSION').strip(), '1.0.0'); self.assertEqual(self.oku('app', 'app.py'), 'x=0\n')
+
     def test_guncel_ise_dokunmaz(self):
         self.gh.surum = '1.0.0'; self.g.main(['--uygula']); self.assertEqual(self.olay, [])
 

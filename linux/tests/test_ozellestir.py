@@ -59,6 +59,31 @@ class OzellestirTest(unittest.TestCase):
         calistir(['h', 'e', 'A;;B|C', 'x|y;;z', '0', '0'], self.kok)
         liste = O.hizmetleri_coz(_ortam.env_oku('ISLETME_HIZMETLER', self.kok, _ortam.ISLETME)); self.assertEqual(liste[-1], ('A B C', 'x y z'))
 
+    def test_isletme_dosyasi_yalniz_isletme_anahtarlarini_yukler(self):
+        """data/isletme.env uygulamanın (ve root çalışan güncelleyicinin) ortamına PATH, GUNCELLEME_* gibi teknik anahtar sokamaz."""
+        yaz(self.isl if os.path.isdir(os.path.dirname(self.isl)) or os.makedirs(os.path.dirname(self.isl)) is None else self.isl,
+            'ISLETME_ADI=Iyi Ad\nPATH=/tmp/kotu\nGUNCELLEME_DEPO=kotu/depo\nSECRET_KEY=calindi\nHARITA_LINK=https://ornek.com/h\n')
+        for k in ('ISLETME_ADI', 'GUNCELLEME_DEPO', 'SECRET_KEY', 'HARITA_LINK'): os.environ.pop(k, None)
+        eski_path = os.environ['PATH']
+        self.addCleanup(lambda: [os.environ.pop(k, None) for k in ('ISLETME_ADI', 'GUNCELLEME_DEPO', 'SECRET_KEY', 'HARITA_LINK')])
+        _ortam._yukle(self.isl, True, _ortam.ISLETME_ANAHTARLARI)
+        self.assertEqual(os.environ.get('ISLETME_ADI'), 'Iyi Ad'); self.assertEqual(os.environ.get('HARITA_LINK'), 'https://ornek.com/h')
+        self.assertEqual(os.environ['PATH'], eski_path); self.assertNotIn('GUNCELLEME_DEPO', os.environ); self.assertNotIn('SECRET_KEY', os.environ)
+        # uygulama tarafı (config.py) da aynı süzgeci uygular
+        k = os.path.join(self.kok, 'p2'); shutil.copytree(KOK, k, ignore=shutil.ignore_patterns('data', '__pycache__', 'tests', '.env'))
+        os.makedirs(os.path.join(k, 'data')); shutil.copy(self.isl, os.path.join(k, 'data', 'isletme.env'))
+        kod = "import sys, os; sys.path.insert(0,'app'); import config; print('SONUC=%s|%s|%s' % (os.environ.get('ISLETME_ADI'), os.environ.get('GUNCELLEME_DEPO'), os.environ.get('SECRET_KEY')))"
+        env = {a: b for a, b in os.environ.items() if a not in ('ISLETME_ADI', 'GUNCELLEME_DEPO', 'SECRET_KEY')}
+        r = subprocess.run([sys.executable, '-c', kod], cwd=k, env=env, capture_output=True, text=True, timeout=60)
+        s = next((l[6:] for l in r.stdout.splitlines() if l.startswith('SONUC=')), None); self.assertIsNotNone(s, r.stdout + r.stderr[-400:])
+        self.assertEqual(s, 'Iyi Ad|None|None')
+
+    def test_env_yaz_yinelenen_anahtari_teke_indirir(self):
+        yol = os.path.join(self.kok, 'dup.env'); yaz(yol, 'A_ANAHTAR=1\nGUNCELLEME_DEPO=a/b\nB_ANAHTAR=2\nGUNCELLEME_DEPO=c/d\n')
+        _ortam.env_yaz('GUNCELLEME_DEPO', '', self.kok, 'dup.env')
+        with open(yol, encoding='utf-8') as f: icerik = f.read()
+        self.assertEqual(icerik, 'A_ANAHTAR=1\nGUNCELLEME_DEPO=\nB_ANAHTAR=2\n')
+
     def test_uygulama_isletme_dosyasini_env_ustune_okur(self):
         """data/isletme.env, .env'deki aynı anahtarı ezer; ortam değişkeni olarak ayarlanmış değeri de (kurulum sonrası tek doğru kaynak)."""
         k = os.path.join(self.kok, 'p'); shutil.copytree(KOK, k, ignore=shutil.ignore_patterns('data', '__pycache__', 'tests', '.env'))

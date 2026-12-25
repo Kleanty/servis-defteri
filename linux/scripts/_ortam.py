@@ -7,15 +7,18 @@ KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ISLETME = os.path.join('data', 'isletme.env')     # gizli OLMAYAN işletme bilgileri (ad, telefon, adres, saatler, harita, hizmet kartları...); "Özelleştir" yazar
 
 
+ISLETME_ANAHTARLARI = ('ISLETME_', 'ETIKET_', 'TELIF_', 'ACILIS_', 'KAPANIS_', 'HARITA_')      # data/isletme.env'den yalnızca bu önekli anahtarlar okunur
+
+
 def env_yukle(yol=None):
     """Önce data/isletme.env (işletme bilgileri; .env'deki aynı anahtarın ÜSTÜNE geçer), sonra KOK/.env dosyasını okuyup ortam değişkeni yapar.
     .env'deki gerçek ortam değişkenleri önceliklidir. Biçim: ANAHTAR=değer (satır başı # yorumdur; değerin yanına yorum yazma)."""
     n = 0
-    if yol is None: n += _yukle(os.path.join(KOK, ISLETME), True)
+    if yol is None: n += _yukle(os.path.join(KOK, ISLETME), True, ISLETME_ANAHTARLARI)
     return n + _yukle(yol or os.path.join(KOK, '.env'), False)
 
 
-def _yukle(yol, ustune_yaz):
+def _yukle(yol, ustune_yaz, izinli=None):
     try:
         with open(yol, encoding='utf-8-sig') as f: satirlar = f.read().splitlines()
     except OSError:
@@ -26,6 +29,7 @@ def _yukle(yol, ustune_yaz):
         if not s or s.startswith('#') or '=' not in s: continue
         k, v = s.split('=', 1); k, v = k.strip(), v.strip()
         if len(v) >= 2 and v[0] == v[-1] and v[0] in '"\'': v = v[1:-1]
+        if izinli and not k.startswith(izinli): continue
         if k and (ustune_yaz or k not in os.environ): os.environ[k] = v; n += 1
     return n
 
@@ -61,7 +65,13 @@ def env_yaz(anahtar, deger, kok=None, dosya='.env'):
     kalip = re.compile(r'^[ \t]*' + re.escape(anahtar) + r'[ \t]*=[^\r\n]*', re.M)
     if "'" in d and '"' not in d and '\\' not in d: d = '"' + d + '"'     # kesme işareti (Ali'nin Garaj): systemd EnvironmentFile tırnağı kapanmamış sanıp sonraki satırları yutmasın
     satir = anahtar + '=' + d
-    yeni = kalip.sub(lambda m: satir, metin, count=1) if kalip.search(metin) else (metin.rstrip('\r\n') + nl if metin.strip() else '') + satir + nl
+    ilk = kalip.search(metin)
+    if ilk:
+        yeni = metin[:ilk.start()] + satir + metin[ilk.end():]
+        sonra = ilk.start() + len(satir)      # aynı anahtar dosyada birden çok kez yazılmışsa (elle düzenleme) kalan kopyalar silinir; yoksa systemd ile Python farklı satırı okurdu
+        yeni = yeni[:sonra] + re.sub(r'^[ \t]*' + re.escape(anahtar) + r'[ \t]*=[^\r\n]*(\r\n|\n)?', '', yeni[sonra:], flags=re.M)
+    else:
+        yeni = (metin.rstrip('\r\n') + nl if metin.strip() else '') + satir + nl
     with open(yol, 'w', encoding='utf-8', newline='') as f: f.write(yeni)
 
 

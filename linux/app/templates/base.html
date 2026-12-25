@@ -47,10 +47,10 @@ body.klavye .altmenu{display:none}   /* işlem kutusuna yazarken alt menü sonu�
 <nav class="navbar navbar-dark bg-dark mb-3"><div class="container-fluid">
   <a class="marka-yazi navbar-brand" href="{{url_for('dashboard')}}">{% if logo %}<span class="d-inline-flex align-items-center"><span class="logo-chip"><img src="{{logo}}" alt="{{isletme.ad}}"></span><span class="marka-ad d-none d-md-inline">{{isletme.kisa_html}}</span></span>{% else %}{{isletme.kisa_html}}{% endif %}</a>
   <div class="d-none d-lg-flex gap-2 nav-ana">
-    <a class="btn btn-outline-light" href="{{url_for('dashboard')}}">Panel</a>
-    <a class="btn btn-outline-light" href="{{url_for('musteriler')}}">Müşteriler</a>
-    <a class="btn btn-outline-light" href="{{url_for('araclar')}}">Araçlar</a>
-    <a class="btn btn-outline-light" href="{{url_for('is_emirleri')}}">İş Emirleri</a>
+    <a class="btn btn-outline-light {{'active' if ep=='dashboard'}}" {{'aria-current="page"'|safe if ep=='dashboard'}} href="{{url_for('dashboard')}}">Panel</a>
+    <a class="btn btn-outline-light {{'active' if ep and ep.startswith('musteri')}}" {{'aria-current="page"'|safe if ep and ep.startswith('musteri')}} href="{{url_for('musteriler')}}">Müşteriler</a>
+    <a class="btn btn-outline-light {{'active' if ep and ep.startswith('arac')}}" {{'aria-current="page"'|safe if ep and ep.startswith('arac')}} href="{{url_for('araclar')}}">Araçlar</a>
+    <a class="btn btn-outline-light {{'active' if ep=='is_emirleri'}}" {{'aria-current="page"'|safe if ep=='is_emirleri'}} href="{{url_for('is_emirleri')}}">İş Emirleri</a>
     <a class="btn btn-amber fw-bold" href="{{url_for('yeni_is_emri')}}">➕ Yeni İş Emri</a>
   </div>
   <div class="d-flex gap-2 nav-yan">
@@ -69,14 +69,14 @@ body.klavye .altmenu{display:none}   /* işlem kutusuna yazarken alt menü sonu�
 {% if yedek and yedek.kotu and request.endpoint not in ('dashboard','istatistik') %}<div class="small text-danger text-center mt-4 mb-2">💾 {{yedek.metin}} Yedekleme çalışmıyor olabilir.</div>{% endif %}
 </main>
 <nav class="altmenu" aria-label="Ana menü">
-  <a href="{{url_for('dashboard')}}" class="{{'on' if ep=='dashboard'}}"><span class="ik">🏠</span>Panel</a>
-  <a href="{{url_for('is_emirleri')}}" class="{{'on' if ep=='is_emirleri'}}"><span class="ik">📋</span>İş Emirleri</a>
+  <a href="{{url_for('dashboard')}}" class="{{'on' if ep=='dashboard'}}" {{'aria-current="page"'|safe if ep=='dashboard'}}><span class="ik">🏠</span>Panel</a>
+  <a href="{{url_for('is_emirleri')}}" class="{{'on' if ep=='is_emirleri'}}" {{'aria-current="page"'|safe if ep=='is_emirleri'}}><span class="ik">📋</span>İş Emirleri</a>
   <a href="{{url_for('yeni_is_emri')}}" class="yeni" aria-label="Yeni iş emri"><span class="ik">＋</span><span class="tx">Yeni</span></a>
-  <a href="{{url_for('araclar')}}" class="{{'on' if ep and ep.startswith('arac')}}"><span class="ik">🚗</span>Araçlar</a>
-  <a href="{{url_for('musteriler')}}" class="{{'on' if ep and ep.startswith('musteri')}}"><span class="ik">👤</span>Müşteriler</a>
+  <a href="{{url_for('araclar')}}" class="{{'on' if ep and ep.startswith('arac')}}" {{'aria-current="page"'|safe if ep and ep.startswith('arac')}}><span class="ik">🚗</span>Araçlar</a>
+  <a href="{{url_for('musteriler')}}" class="{{'on' if ep and ep.startswith('musteri')}}" {{'aria-current="page"'|safe if ep and ep.startswith('musteri')}}><span class="ik">👤</span>Müşteriler</a>
 </nav>
 
-<div class="modal fade" id="onayModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+<div class="modal fade" id="onayModal" tabindex="-1" aria-hidden="true" aria-labelledby="onayMetin"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
   <div class="modal-body text-center p-4">
     <div class="display-4" id="onayIkon">⚠️</div>
     <div class="fs-4 fw-bold my-3" id="onayMetin"></div>
@@ -90,9 +90,10 @@ body.klavye .altmenu{display:none}   /* işlem kutusuna yazarken alt menü sonu�
 <script>
 // data-confirm="Soru?" olan form/buton için büyük onay penceresi (tarayıcının küçük confirm kutusu yerine)
 (function(){
-  var el=document.getElementById('onayModal'), m=new bootstrap.Modal(el), hedef=null;
+  var el=document.getElementById('onayModal'), m=new bootstrap.Modal(el), hedef=null, onceki=null;
+  el.addEventListener('hidden.bs.modal',function(){ if(onceki&&onceki.focus&&document.contains(onceki)) onceki.focus({preventScroll:true}); onceki=null; });   // pencere kapanınca odak tetikleyen düğmeye döner
   function sor(msg,fn,olumlu){
-    document.getElementById('onayMetin').textContent=msg; hedef=fn;
+    onceki=document.activeElement; document.getElementById('onayMetin').textContent=msg; hedef=fn;
     var ev=document.getElementById('onayEvet'); ev.className='btn btn-lg py-3 fw-bold '+(olumlu?'btn-success':'btn-danger'); document.getElementById('onayIkon').textContent=olumlu?'✅':'⚠️'; m.show();
   }
   document.getElementById('onayEvet').addEventListener('click',function(){ var f=hedef; hedef=null; m.hide(); if(f) f(); });

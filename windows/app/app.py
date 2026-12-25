@@ -479,7 +479,7 @@ def ara():
     q=request.args.get('q','').strip(); like=f'%{q}%'; likeu=f'%{tr_upper(q)}%'; db=get_db()
     ms=db.execute('SELECT * FROM musteriler WHERE ad_soyad LIKE ? OR telefon LIKE ? OR eposta LIKE ? ORDER BY id DESC LIMIT 30',(likeu,like,like)).fetchall()
     ars=db.execute('''SELECT a.*,m.ad_soyad,m.telefon FROM araclar a JOIN musteriler m ON m.id=a.musteri_id WHERE REPLACE(a.plaka,' ','') LIKE ? OR a.marka LIKE ? OR a.model LIKE ? OR m.ad_soyad LIKE ? OR m.telefon LIKE ? ORDER BY a.id DESC LIMIT 30''',(plaka_like(q),like,like,likeu,like)).fetchall()
-    return render_template('search.html',q=q,ms=ms,ars=ars)
+    return render_template('search.html',q=q,ms=ms,ars=ars,plaka_gibi=bool(PLAKA_RE.match(temiz_plaka(q))))
 def _sayfa_no(): return min(100000,max(1,request.args.get('s',1,type=int) or 1))      # liste sayfası (?s=2), sayfa başına 100 kayıt
 @app.route('/musteriler')
 @login_required
@@ -693,7 +693,10 @@ def sik_islemler(db,n=8):
 def yeni_render(form=None,hata=None,status=200):
     # Yeni iş emri formu ayrı sayfadır (liste hafif kalır). /yeni?plaka=35ABC123 -> plaka dolu gelir.
     db=get_db()
-    if form is None: form={'plaka':request.args.get('plaka','')[:14]} if request.args.get('plaka') else {}
+    if form is None:
+        form={}
+        if request.args.get('plaka'): form['plaka']=request.args.get('plaka','')[:14]
+        if request.args.get('musteri_ad'): form['musteri_ad']=request.args.get('musteri_ad','')[:80]     # aramada isim yazılıp kayıt bulunamadıysa isim müşteri alanına gelir
     return render_template('yeni_is_emri.html',islem_kategorileri=ISLEM_KATEGORILERI,sik_islemler=sik_islemler(db),ozel_islemler=[r[0] for r in db.execute('SELECT ad FROM ozel_islem ORDER BY id')],form=form,hata=hata,form_id=secrets.token_urlsafe(12),geri=_geri_url(request.values.get('geri') or request.form.get('vazgec'))),status
 @app.route('/yeni')
 @login_required

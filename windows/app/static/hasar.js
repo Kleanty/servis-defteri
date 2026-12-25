@@ -39,6 +39,7 @@
     }
     function ac(k) {
       aktif = k; panel.hidden = false; panel.querySelector('.hasar-baslik').textContent = ad(k); sec(); ciz();
+      var ilk = panel.querySelector('button'); if (ilk) ilk.focus({ preventScroll: true });
       var t = panel.querySelector('[aria-pressed="true"]'); if (t) t.focus();
     }
     function kapat() { panel.hidden = true; var k = aktif; aktif = null; ciz(); var g = k && svg.querySelector('[data-k="' + k + '"]'); if (g) g.focus({ preventScroll: true }); }
@@ -56,6 +57,13 @@
     });
     panel.querySelector('.hasar-perde').addEventListener('click', kapat);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) kapat(); });
+    panel.addEventListener('keydown', function (e) {      // Tab panelin dışına kaçmasın (modal pencere)
+      if (e.key !== 'Tab') return;
+      var f = [].filter.call(panel.querySelectorAll('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])'), function (x) { return !x.disabled && x.offsetParent !== null; });
+      if (!f.length) return;
+      var ilk = f[0], son = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === ilk) { e.preventDefault(); son.focus(); } else if (!e.shiftKey && document.activeElement === son) { e.preventDefault(); ilk.focus(); }
+    });
     hepsi.addEventListener('click', function () { veri = {}; kaydet(); ciz(); });
     kaydet(); ciz();
   }

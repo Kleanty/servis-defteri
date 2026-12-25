@@ -54,7 +54,9 @@ geri_yukle() {
   local mp="" sv=0; servis_var && sv=1
   if [ "$sv" = 1 ]; then $SUDO systemctl stop "$SERVIS" || { echo "Servis durdurulamadı, iptal."; return 1; }; else echo "(Servis kurulu değil; yalnızca dosyalar geri yüklenir.)"; fi
   if "$PY" scripts/usb_yedek.py --bekleyen 2>/dev/null; then mp=$($SUDO "$PY" scripts/usb_yedek.py --baglan --kullanici "$(id -un)" 2>/dev/null | tail -1); fi
+  trap 'echo; echo "(Ctrl+C: geri yükleme yarıda kesildi; servis yine de başlatılacak)"' INT      # Ctrl+C betiği öldürüp servisi kapalı bırakmasın
   "$PY" scripts/geri_yukle.py; local rc=$?
+  trap - INT
   [ -n "$mp" ] && $SUDO "$PY" scripts/usb_yedek.py --ayir
   if [ "$sv" = 1 ]; then $SUDO systemctl start "$SERVIS" && echo "Servis tekrar başlatıldı."; fi
   return $rc

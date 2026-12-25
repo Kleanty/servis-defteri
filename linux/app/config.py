@@ -12,13 +12,16 @@ APP_DIR = os.path.dirname(os.path.abspath(__file__))          # <proje>/app (kod
 BASE_DIR = os.path.dirname(APP_DIR)                           # <proje> (.env ve data/ burada)
 
 
+ISLETME_ANAHTARLARI = ('ISLETME_', 'ETIKET_', 'TELIF_', 'ACILIS_', 'KAPANIS_', 'HARITA_')
+
+
 def _load_env():
     # data/isletme.env: işletme bilgileri ("Özelleştir" yazar); .env'deki aynı anahtarın üstüne geçer. .env: gizli/teknik ayarlar.
-    _load_file(os.path.join(BASE_DIR, 'data', 'isletme.env'), True)
+    _load_file(os.path.join(BASE_DIR, 'data', 'isletme.env'), True, ISLETME_ANAHTARLARI)      # yalnız işletme bilgisi anahtarları (PATH, GUNCELLEME_* vb. buradan girmez)
     _load_file(os.path.join(BASE_DIR, '.env'), False)
 
 
-def _load_file(path, override):
+def _load_file(path, override, allowed=None):
     try:
         with open(path, encoding='utf-8-sig') as env_file:
             lines = env_file.read().splitlines()
@@ -32,6 +35,8 @@ def _load_file(path, override):
         key, value = key.strip(), value.strip()
         if len(value) >= 2 and value[0] == value[-1] and value[0] in '"\'':
             value = value[1:-1]
+        if allowed and not key.startswith(allowed):
+            continue
         if key and (override or key not in os.environ):
             os.environ[key] = value
 

@@ -41,6 +41,7 @@ for f in "$ETC/udev/rules.d/99-etiket.rules" "$ETC/udev/rules.d/99-etiket-secili
   [ -f "$f" ] && { $SUDO rm -f "$f" && tamam "$(basename "$f") silindi." || uyari "$f silinemedi."; }
 done
 $SUDO udevadm control --reload-rules >/dev/null 2>&1
+$SUDO systemctl kill -s HUP systemd-logind >/dev/null 2>&1 || true      # silinen logind ayarı hemen devreden çıksın
 $SUDO systemctl unmask sleep.target suspend.target hibernate.target hybrid-sleep.target >/dev/null 2>&1 && tamam "Uyku / askıya alma ayarı geri açıldı."
 adim "3/5 Cron yedek satırı"
 if command -v crontab >/dev/null && crontab -l 2>/dev/null | grep -q 'servis-defteri-yedek'; then

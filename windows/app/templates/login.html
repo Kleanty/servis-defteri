@@ -12,6 +12,6 @@ body{background:#f1f5f9}
 .card{border-radius:16px;border-color:#e2e8f0}
 body{min-height:100vh;background:linear-gradient(160deg,#141615,#2b3037);display:flex;align-items:center}.marka-yazi{font-size:1.3rem}</style></head>
 <body><div class="container" style="max-width:380px"><div class="text-center mb-4"><span class="marka-yazi">{% if logo %}<span class="logo-chip"><img src="{{logo}}" alt="{{isletme.ad}}"></span><span style="font-family:Georgia,serif;letter-spacing:.1em;display:block">{{isletme.ad_html}}</span>{% else %}{{isletme.ad_html}}{% endif %}</span><div class="small mt-2" style="color:#94a3b8">Servis yetkilisi girişi</div></div>
-<div class="card p-4 shadow-lg border-0">{% for c,m in get_flashed_messages(with_categories=true) %}<div class="alert alert-{{c}} fw-semibold">⛔ {{m}}</div>{% endfor %}
+<div class="card p-4 shadow-lg border-0">{% for c,m in get_flashed_messages(with_categories=true) %}<div class="alert alert-{{c}} fw-semibold" role="alert">{{ '⛔ ' if c in ('danger','warning') else '✅ ' }}{{m}}</div>{% endfor %}
 <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input class="form-control form-control-lg mb-3" type="password" name="sifre" placeholder="Şifre" required autofocus autocomplete="current-password" aria-label="Şifre"><button class="btn btn-amber btn-lg w-100 fw-bold py-3">Giriş Yap</button></form>
 <a class="btn btn-outline-secondary w-100 mt-3" href="{{url_for('anasayfa')}}">← Web sitesine dön</a></div></div></body></html>

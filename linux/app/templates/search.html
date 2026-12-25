@@ -2,8 +2,8 @@
 <div class="baslik-satir mb-3"><a class="geri-ok" href="{{url_for('dashboard')}}" aria-label="Panel" title="Panel">←</a><form class="flex-fill mb-0" action="{{url_for('ara')}}"><div class="input-group input-group-lg"><input class="form-control" name="q" value="{{q}}" placeholder="🔍 Plaka veya müşteri ara" autocomplete="off" aria-label="Plaka veya müşteri ara"><button class="btn btn-primary px-4">Ara</button></div></form></div>
 
 {% if not ars and not ms %}
-<div class="alert alert-secondary bildirim">“{{q}}” için kayıt bulunamadı.</div>
-<a class="btn btn-amber btn-lg w-100 py-3 fw-bold" href="{{url_for('yeni_is_emri',plaka=q)}}">➕ “{{q}}” için yeni iş emri aç</a>
+<div class="alert alert-secondary bildirim text-break">“{{q}}” için kayıt bulunamadı.</div>
+<a class="btn btn-amber btn-lg w-100 py-3 fw-bold text-break" style="white-space:normal" href="{{url_for('yeni_is_emri',plaka=q) if plaka_gibi else url_for('yeni_is_emri',musteri_ad=q)}}">➕ “{{q}}” için yeni iş emri aç</a>
 {% endif %}
 
 {% if ars %}<h2 class="h5 mb-2">🚗 Araçlar</h2>

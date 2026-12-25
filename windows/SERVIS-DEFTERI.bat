@@ -191,6 +191,7 @@ set "SONUC=%errorlevel%"
 echo.
 echo Uygulama yeniden baslatiliyor...
 schtasks /run /tn "ServisDefteri" >nul 2>&1
+if errorlevel 1 echo UYARI: Uygulama gorevi baslatilamadi. Bilgisayari yeniden baslat ya da menuden uygulamayi baslat.
 if not "%SONUC%"=="0" echo GERI YUKLEME TAMAMLANMADI veya iptal edildi. Mevcut kayitlar yerinde. Uygulama yeniden baslatildi.
 if "%SONUC%"=="0" echo Bitti. Birkac saniye sonra tarayicidan acabilirsin.
 exit /b %SONUC%

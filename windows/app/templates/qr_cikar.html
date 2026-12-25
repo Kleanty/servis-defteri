@@ -57,7 +57,7 @@
   </div>
   <div class="qc-pano">
     <img class="qc-onz" data-src="{{url_for('qr_cikar_onizleme',link_id=l.id)}}" alt="{{l.ad}} etiket önizleme">
-    <button type="button" class="qc-bas">🖨️ Yazıcıdan Çıkart (USB)</button>
+    <button type="button" class="qc-bas">🖨️ Yazıcıdan Çıkar (USB)</button>
     <div class="qc-adet"><span class="text-muted">Adet</span><button type="button" class="qc-eksi" aria-label="Azalt">−</button><b class="qc-sayi">1</b><button type="button" class="qc-arti" aria-label="Artır">+</button></div>
     <div class="qc-sonuc" role="status"></div>
   </div>
@@ -65,7 +65,7 @@
 {% else %}
 <div class="qc-card text-center text-muted py-4">Henüz link yok. Aşağıdan ekleyebilirsin.</div>
 {% endfor %}
-{% if not public_tanimli %}<div class="small text-muted mb-3">Web sitesi adresi (PUBLIC_BASE_URL) tanımlı değil; istersen sitenin adresini aşağıdan kendin ekleyebilirsin.</div>{% endif %}
+{% if not public_tanimli %}<div class="small text-muted mb-3">Web sitesi adresi tanımlı değil; istersen sitenin adresini aşağıdan kendin ekleyebilirsin.</div>{% endif %}
 
 <div class="qc-card">
   <h3 class="h6 mb-2">Link ekle</h3>
@@ -86,7 +86,7 @@
     <input class="form-control form-control-lg qc-no mb-2" id="no-giris" type="tel" inputmode="tel" maxlength="24" placeholder="0532 111 22 33" autocomplete="off" aria-label="Telefon numarası">
     <div id="no-hata" class="small text-danger mb-2" hidden></div>
     <img class="qc-onz" id="no-onz" alt="Numara etiketi önizleme" hidden>
-    <button type="button" class="qc-bas" id="no-bas" disabled>🖨️ Yazıcıdan Çıkart (USB)</button>
+    <button type="button" class="qc-bas" id="no-bas" disabled>🖨️ Yazıcıdan Çıkar (USB)</button>
     <div class="qc-adet"><span class="text-muted">Adet</span><button type="button" id="no-eksi" aria-label="Azalt">−</button><b id="no-sayi">1</b><button type="button" id="no-arti" aria-label="Artır">+</button></div>
     <div class="qc-sonuc" id="no-sonuc" role="status"></div>
   </div>
@@ -113,7 +113,7 @@
       <input class="form-control form-control-lg mb-2" id="yz-ib" maxlength="40" placeholder="TR00 0000 0000 0000 0000 0000 00" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="IBAN">
       <div class="small text-muted mb-2">Boşluklu ya da boşluksuz yapıştırabilirsin. IBAN doğrulanır; yanlış yazılmışsa basılmaz.</div>
     </div>
-    <button type="button" class="qc-bas" id="yz-bas" disabled>🖨️ Yazıcıdan Çıkart (USB)</button>
+    <button type="button" class="qc-bas" id="yz-bas" disabled>🖨️ Yazıcıdan Çıkar (USB)</button>
     <div class="qc-adet"><span class="text-muted">Adet</span><button type="button" id="yz-eksi" aria-label="Azalt">−</button><b id="yz-sayi">1</b><button type="button" id="yz-arti" aria-label="Artır">+</button></div>
     <div class="qc-sonuc" id="yz-sonuc" role="status"></div>
   </div>
