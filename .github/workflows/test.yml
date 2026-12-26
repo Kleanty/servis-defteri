@@ -19,6 +19,21 @@ jobs:
       - name: Testleri çalıştır
         run: python -m unittest discover -s tests -v
 
+  test-windows:
+    # Windows paketi gerçek Windows'ta da çalışmalı (yollar, satır sonları, SQLite dosya kilidi, Windows'a özgü testler)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Testleri çalıştır
+        run: python -m unittest discover -s tests -v
+
   surum:
     runs-on: ubuntu-latest
     steps:

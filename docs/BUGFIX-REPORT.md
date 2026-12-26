@@ -44,15 +44,19 @@ API istek ve yanıt biçimi değişmedi.
 - Gerçek Raspberry Pi kurulumu, USB yedek, gerçek yazıcı: çalıştırılmadı.
 - Gerçek muhasebe programına bağlantı: yapılmadı, yalnızca test istekleri.
 - Yeni arayüz (arama kutusu, sayfalama, geçmiş bölümü) tarayıcıda gözle kontrol edilmedi; şablonlar testlerde derlendi ve çıktısı doğrulandı.
-- `Servis-Defteri-*-API*.pdf` dosyaları güncellenmedi (eski ifade orada kaldı).
+- PDF API belgeleri eski "saklanmaz" ifadesini içermiyor (metinlerinde aradım), güncellenmeleri gerekmedi.
 
 ## Çözülmemiş / karar bekleyen
 
-- **CI (P2):** `.github/workflows/test.yml` her iki paketi de `ubuntu-latest` üzerinde çalıştırıyor. Windows paketi gerçek Windows'ta test edilmiyor. `windows-latest` eklenebilir, ancak orada ilk çalıştırmada başarısız testler çıkabilir; denemeden eklemedim.
+- **CI (P2):** Windows paketi için `windows-latest` işi eklendi (`test-windows`). GitHub'da henüz çalışmadı; ilk çalıştırmada Windows'a özgü bir test kırmızı çıkabilir, sonucu görünce düzeltilecek.
 - **Tek ortak parola, rol yok (P3):** Kullanıcı/rol sistemi büyük bir mimari değişiklik; yapılmadı.
 - **Güncelleme paketi imzasız (P3).** Güncelleyici yalnızca HTTPS ve zip doğrulamasına dayanıyor.
 - Tamamlanmış iş emrine **otomatik** bağlama yalnızca `ziyaret_no` ile; numarasız belge incelemeye düşüyor (kasıtlı).
 - Önceki turlardan: Windows klasör izinleri, `kaldir.ps1`, işlem arama kutusu ve QR sekmeleri için ARIA, iş emri düzenlemede son kaydeden kazanır.
+
+## Hız ölçümü (Linux, test istemcisi)
+
+20.000 iş emri, 5.000 araç, 20.000 entegrasyon kaydı (10.000 bekleyen): bekleyen kayıtlar sayfası 45-90 ms, iş emirleri 30 ms, iş emirleri CSV 460 ms. Bekleyen sorgusu yeni indeksi kullanıyor (`EXPLAIN QUERY PLAN`). Raspberry Pi'de ölçülmedi, orada daha yavaş olur.
 
 ## Elle doğrulanması gerekenler
 
