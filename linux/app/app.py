@@ -776,7 +776,7 @@ def is_emri_duzenle(is_emri_id):
         for aid_ in {i['arac_id'],int(f.get('arac_id'))}: arac_km_guncelle(db,aid_)
         db.commit(); log_olay(f'İş emri #{is_emri_id} düzenlendi'); flash('İş emri güncellendi.','success'); return redirect(geri or url_for('is_emirleri'))
     ust=db.execute('SELECT a.id,a.plaka,a.marka,a.model,m.ad_soyad,m.telefon FROM araclar a JOIN musteriler m ON m.id=a.musteri_id WHERE a.id=?',(i['arac_id'],)).fetchone()
-    return render_template('is_emri_duzenle.html',i=i,ust=ust,geri=geri,belgeler=_ent_belgeler(db,is_emri_id),sik_islemler=sik_islemler(db),ozel_islemler=[r[0] for r in db.execute('SELECT ad FROM ozel_islem ORDER BY id')],islem_kategorileri=ISLEM_KATEGORILERI,arac_listesi=araclar_(),durum_secenekleri=DURUM_SECENEKLERI)
+    return render_template('is_emri_duzenle.html',i=i,ust=ust,geri=geri,gecmis=db.execute('SELECT zaman,kaynak,kayit_no,eski,yeni FROM islem_gecmisi WHERE is_emri_id=? ORDER BY id DESC LIMIT 50',(is_emri_id,)).fetchall(),belgeler=_ent_belgeler(db,is_emri_id),sik_islemler=sik_islemler(db),ozel_islemler=[r[0] for r in db.execute('SELECT ad FROM ozel_islem ORDER BY id')],islem_kategorileri=ISLEM_KATEGORILERI,arac_listesi=araclar_(),durum_secenekleri=DURUM_SECENEKLERI)
 @app.route('/is-emirleri/durum/<int:is_emri_id>',methods=['POST'])
 @login_required
 def is_emri_durum_guncelle(is_emri_id):
@@ -800,7 +800,7 @@ def is_emri_sil(is_emri_id):
     i=db.execute('SELECT i.*,a.plaka FROM is_emirleri i JOIN araclar a ON a.id=i.arac_id WHERE i.id=?',(is_emri_id,)).fetchone()
     if i:
         v={k:i[k] for k in i.keys() if k!='plaka'}; cop_at(db,'is_emirleri',v,f"{plaka_goster(i['plaka'])} · {(i['yapilan_islem'] or i['gelis_nedeni'] or 'İşlem belirtilmemiş')[:60]} · {(i['gelis_at'] or '')[:10]}")
-    db.execute('DELETE FROM is_emirleri WHERE id=?',(is_emri_id,))
+    db.execute('DELETE FROM is_emirleri WHERE id=?',(is_emri_id,)); db.execute('DELETE FROM islem_gecmisi WHERE is_emri_id=?',(is_emri_id,))
     if i: arac_km_guncelle(db,i['arac_id'])
     db.commit(); flash('İş emri silindi. (Silinenler sayfasından 30 gün içinde geri getirilebilir.)','success'); return redirect(url_for('is_emirleri'))
 
@@ -1286,14 +1286,18 @@ def _dogru(v):
     return bool(v)
 def _ent_acik_isemirleri(db,arac_id):
     return db.execute("SELECT id,gelis_nedeni,yapilan_islem,notlar,giris_km,gelis_at,durum FROM is_emirleri WHERE arac_id=? AND durum!='Tamamlandı' ORDER BY COALESCE(gelis_at,tarih) DESC,id DESC",(arac_id,)).fetchall()
-def _ent_isle(db,ie,v,t,onceki=None):
+def _ent_aday_isemirleri(db,arac_id):
+    """Elle bağlama seçenekleri: açık iş emirleri + aynı aracın son 5 tamamlanmışı (sonradan gelen fatura için). Otomatik eşleşmede KULLANILMAZ."""
+    return list(_ent_acik_isemirleri(db,arac_id))+db.execute("SELECT id,gelis_nedeni,yapilan_islem,notlar,giris_km,gelis_at,durum FROM is_emirleri WHERE arac_id=? AND durum='Tamamlandı' ORDER BY COALESCE(gidis_at,gelis_at,tarih) DESC,id DESC LIMIT 5",(arac_id,)).fetchall()
+def _ent_isle(db,ie,v,t,onceki=None,kayit_no=None):
     """Gelen kaydı MEVCUT iş emrine işler. İşlem: muhasebe son karar (yerine yazılır, eski metin saklanmaz, nota yazılmaz).
     Marka/model: API ne derse o (eski değer notta kalır). Müşteri: yalnızca BOŞ alanlar tamamlanır. Tamamlanmış iş emri bu yoldan yeniden AÇILMAZ."""
     r=db.execute('SELECT i.yapilan_islem,i.notlar,i.giris_km,i.durum,i.gidis_at,i.arac_id,a.musteri_id,a.marka,a.model,m.ad_soyad,m.telefon,m.eposta,m.adres FROM is_emirleri i JOIN araclar a ON a.id=i.arac_id JOIN musteriler m ON m.id=a.musteri_id WHERE i.id=?',(ie,)).fetchone()
     yap=(r['yapilan_islem'] or '').strip(); notu=(r['notlar'] or '').strip(); ek=[]
     yeni=(v.get('yapilan') or '').strip()
     if yeni and yeni.lower()!=yap.lower():
-        yap=yeni      # muhasebe ezer; ustanın yazdığı metin saklanmaz (nota da yazılmaz)
+        if yap: db.execute('INSERT INTO islem_gecmisi(is_emri_id,zaman,kaynak,kayit_no,eski,yeni) VALUES(?,?,?,?,?,?)',(ie,t,'muhasebe',(kayit_no or '')[:80],yap[:1000],yeni[:1000]))   # eski metin kaybolmaz
+        yap=yeni      # muhasebe son karar verir; önceki metin islem_gecmisi'nde durur
     degisen=[]
     for alan,sut,ad in (('marka','marka','Marka'),('model','model','Model')):
         y=(v.get(alan) or '').strip(); e=(r[sut] or '').strip()
@@ -1405,7 +1409,7 @@ def _ent_var_olan(db,var,v,t,eski_yol=True):
     # eslesti / yeni_acildi: bağlı iş emri
     r,ayni=_ent_ayni_plaka(db,ie,v['plaka']) if ie else (None,False)
     if ayni:
-        _ent_isle(db,ie,v,t,onceki=eski); _ent_belge_yaz(db,kn,v,t)
+        _ent_isle(db,ie,v,t,onceki=eski,kayit_no=kn); _ent_belge_yaz(db,kn,v,t)
         if not getattr(g,'ent_dene',False): log_olay(f'ENTEGRASYON belge düzeltildi: {kn} · {v["plaka"]} -> iş emri #{ie}')
         return {'ok':True,'tekrar':False,'eslesti':True,'durum':'guncellendi','is_emri_id':ie,'arac_id':r['arac_id'],'yeni_arac':False,'etiket':'gerekmez'},200
     # plaka değişmiş (ya da bağlı iş emri silinmiş): yanlış araca yazmamak için otomatik taşıma yok
@@ -1495,7 +1499,7 @@ def ent_is_emri():
         zn,bt,bd,btar,bs=_ent_belge_sutun(v)
         if neden is None:
             if ie is None: ie=acik[0]['id']
-            _ent_isle(db,ie,v,t)
+            _ent_isle(db,ie,v,t,kayit_no=kayit_no)
             db.execute('INSERT INTO entegrasyon_kayit(kayit_no,is_emri_id,arac_id,durum,olusturuldu_at,veri,ziyaret_no,belge_turu,belge_durumu,belge_tarihi,belge_surumu) VALUES(?,?,?,?,?,?,?,?,?,?,?)',(kayit_no,ie,a['id'],'eslesti',t,json.dumps(v,ensure_ascii=False),zn,bt,bd,btar,bs))
             bitir(); iz(f'ENTEGRASYON eşleşti: {kayit_no} · {plaka} -> iş emri #{ie}')
             return _ent_cevap(dict(ok=True,tekrar=False,eslesti=True,durum='eslesti',is_emri_id=ie,arac_id=a['id']),200)
@@ -1570,17 +1574,21 @@ def ent_bagla():
 @app.route('/eslesmeyen-kayitlar')
 @login_required
 def eslesmeyen_kayitlar():
-    db=get_db(); liste=[]
-    for r in db.execute("SELECT * FROM entegrasyon_kayit WHERE durum='beklemede' ORDER BY olusturuldu_at DESC LIMIT 100").fetchall():
+    db=get_db(); liste=[]; q=(request.args.get('q') or '').strip()[:60]; sayfa=max(1,min(request.args.get('sayfa',1,type=int) or 1,100000)); BOY=50
+    kos="durum='beklemede'"; par=[]
+    if q:
+        kal='%'+q.replace('\\','\\\\').replace('%','\\%').replace('_','\\_')+'%'; kos+=" AND (kayit_no LIKE ? ESCAPE '\\' OR COALESCE(neden,'') LIKE ? ESCAPE '\\' OR COALESCE(veri,'') LIKE ? ESCAPE '\\')"; par=[kal,kal,kal]
+    toplam=db.execute('SELECT COUNT(*) FROM entegrasyon_kayit WHERE '+kos,par).fetchone()[0]; sayfa_say=max(1,-(-toplam//BOY)); sayfa=min(sayfa,sayfa_say)
+    for r in db.execute('SELECT * FROM entegrasyon_kayit WHERE '+kos+' ORDER BY olusturuldu_at DESC,kayit_no LIMIT ? OFFSET ?',par+[BOY,(sayfa-1)*BOY]).fetchall():
         v=json.loads(r['veri'] or '{}'); a=arac_bul(db,v.get('plaka','')) if v.get('plaka') else None
-        adaylar=[dict(x) for x in _ent_acik_isemirleri(db,a['id'])] if a else []
+        adaylar=[dict(x) for x in _ent_aday_isemirleri(db,a['id'])] if a else []
         liste.append({'kayit_no':r['kayit_no'],'neden':r['neden'],'zaman':r['olusturuldu_at'],'v':v,'adaylar':adaylar,'plaka_goster':plaka_goster(v.get('plaka','')),'arac_var':bool(a)})
     red=[]
     for r in db.execute("SELECT zaman,kayit_no,hata,govde FROM entegrasyon_hata ORDER BY id DESC LIMIT 100").fetchall():
         o=_ent_red_ozet(r['govde']); o.update(zaman=r['zaman'],kayit_no=r['kayit_no'],hata=r['hata'],plaka_goster=plaka_goster(o['plaka']) if o['plaka'] else ''); red.append(o)
     sekme=request.args.get('sekme')
     if sekme not in ('bekleyen','red'): sekme='red' if (red and not liste) else 'bekleyen'      # bekleyen yoksa ve reddedilen varsa doğrudan reddedilenler açılır
-    return render_template('eslesmeyen_kayitlar.html',liste=liste,red=red,sekme=sekme)
+    return render_template('eslesmeyen_kayitlar.html',liste=liste,red=red,sekme=sekme,toplam=toplam,sayfa=sayfa,sayfa_say=sayfa_say,q=q)
 @app.route('/eslesmeyen-kayitlar/<path:kayit_no>/<eylem>',methods=['POST'])
 @login_required
 def eslesmeyen_islem(kayit_no,eylem):
@@ -1592,10 +1600,10 @@ def eslesmeyen_islem(kayit_no,eylem):
             db.rollback(); flash('Kayıt bulunamadı ya da zaten işlendi.','warning'); return redirect(url_for('eslesmeyen_kayitlar'))
         if eylem=='bagla':
             ie=request.form.get('is_emri_id',type=int); x=db.execute('SELECT id,arac_id,durum FROM is_emirleri WHERE id=?',(ie,)).fetchone() if ie else None
-            if not x or x['durum']=='Tamamlandı': flash('Geçerli ve açık bir iş emri seç.','danger'); db.rollback(); return redirect(url_for('eslesmeyen_kayitlar'))
+            if not x: flash('Geçerli bir iş emri seç.','danger'); db.rollback(); return redirect(url_for('eslesmeyen_kayitlar'))
             a=arac_bul(db,v.get('plaka','')) if v.get('plaka') else None
             if not a or a['id']!=x['arac_id']: flash('Bu iş emri, kaydın plakasındaki araca ait değil; bağlanmadı.','danger'); db.rollback(); return redirect(url_for('eslesmeyen_kayitlar'))   # başka aracın iş emrinin verisi ezilmesin
-            _ent_isle(db,x['id'],v,t); db.execute("UPDATE entegrasyon_kayit SET durum='eslesti',is_emri_id=?,arac_id=? WHERE kayit_no=?",(x['id'],x['arac_id'],kayit_no)); flash('İş emrine bağlandı.','success')
+            _ent_isle(db,x['id'],v,t,kayit_no=kayit_no); db.execute("UPDATE entegrasyon_kayit SET durum='eslesti',is_emri_id=?,arac_id=? WHERE kayit_no=?",(x['id'],x['arac_id'],kayit_no)); flash('İş emrine bağlandı.','success')
         elif eylem=='yeni':
             ie,arac_id,yeni=_ent_yeni_kayit(db,v,t); db.execute("UPDATE entegrasyon_kayit SET durum='yeni_acildi',is_emri_id=?,arac_id=?,yeni_arac=? WHERE kayit_no=?",(ie,arac_id,int(yeni),kayit_no)); flash('Yeni iş emri açıldı (etiket otomatik basılmadı; araç sayfasından basabilirsin).','success')
         elif eylem=='yoksay':

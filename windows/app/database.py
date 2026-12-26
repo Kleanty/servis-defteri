@@ -62,6 +62,8 @@ def init_db(db_path, backup_dir, cop_days, now, tr_upper, temiz_plaka):
         CREATE TABLE IF NOT EXISTS is_emirleri(id INTEGER PRIMARY KEY AUTOINCREMENT,arac_id INTEGER NOT NULL,tarih TEXT NOT NULL,gelis_nedeni TEXT,durum TEXT NOT NULL DEFAULT 'Beklemede',notlar TEXT,FOREIGN KEY(arac_id) REFERENCES araclar(id));''')
         connection.execute('CREATE TABLE IF NOT EXISTS cop(id INTEGER PRIMARY KEY AUTOINCREMENT,tablo TEXT NOT NULL,kayit_id INTEGER,ozet TEXT,veri TEXT NOT NULL,silindi_at TEXT NOT NULL)')
         connection.execute('CREATE TABLE IF NOT EXISTS entegrasyon_kayit(kayit_no TEXT PRIMARY KEY,is_emri_id INTEGER,arac_id INTEGER,yeni_arac INTEGER NOT NULL DEFAULT 0,durum TEXT,neden TEXT,olusturuldu_at TEXT,veri TEXT)')
+        connection.execute('CREATE TABLE IF NOT EXISTS islem_gecmisi(id INTEGER PRIMARY KEY AUTOINCREMENT,is_emri_id INTEGER NOT NULL,zaman TEXT NOT NULL,kaynak TEXT,kayit_no TEXT,eski TEXT,yeni TEXT)')
+        connection.execute('CREATE INDEX IF NOT EXISTS ix_islem_gecmisi_is ON islem_gecmisi(is_emri_id,id)')
         connection.execute('CREATE TABLE IF NOT EXISTS entegrasyon_hata(id INTEGER PRIMARY KEY AUTOINCREMENT,zaman TEXT,kayit_no TEXT,hata TEXT,govde TEXT)')
         connection.execute('CREATE TABLE IF NOT EXISTS qr_link(id INTEGER PRIMARY KEY AUTOINCREMENT,ad TEXT NOT NULL,url TEXT NOT NULL,olusturuldu_at TEXT)')
         connection.execute('CREATE TABLE IF NOT EXISTS ozel_islem(id INTEGER PRIMARY KEY AUTOINCREMENT,ad TEXT NOT NULL UNIQUE COLLATE NOCASE,olusturuldu_at TEXT)')
@@ -74,6 +76,7 @@ def init_db(db_path, backup_dir, cop_days, now, tr_upper, temiz_plaka):
         for column in ('ziyaret_no TEXT', 'belge_turu TEXT', 'belge_durumu TEXT', 'belge_tarihi TEXT', 'belge_surumu INTEGER', 'guncellendi_at TEXT'):
             _add_column(connection, 'entegrasyon_kayit', column)
         connection.execute('CREATE INDEX IF NOT EXISTS ix_entegrasyon_ziyaret ON entegrasyon_kayit(ziyaret_no)')
+        connection.execute('CREATE INDEX IF NOT EXISTS ix_entegrasyon_durum ON entegrasyon_kayit(durum,olusturuldu_at)')
         for column in ('olusturuldu_at TEXT', 'guncellendi_at TEXT'):
             _add_column(connection, 'musteriler', column)
         for column in ('qr_token TEXT', 'olusturuldu_at TEXT', 'guncellendi_at TEXT', 'hatirlatma_at TEXT'):

@@ -61,6 +61,16 @@ class MigrationTests(unittest.TestCase):
             self.assertTrue(c.execute("SELECT qr_token FROM araclar").fetchone()[0])
             self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 2)
 
+    def test_islem_gecmisi_ve_indeksler_eski_veritabaninda_eklenir_veri_korunur(self):
+        _eski_sema(self.db); _baslat(self.db, self.yedek)
+        with closing(sqlite3.connect(self.db)) as c:
+            self.assertEqual(c.execute("SELECT ad_soyad FROM musteriler").fetchone()[0], "ALI VELI")
+            c.execute("INSERT INTO islem_gecmisi(is_emri_id,zaman,kaynak,kayit_no,eski,yeni) VALUES(1,'2026-01-01 00:00:00','muhasebe','K1','a','b')"); c.commit()
+            idx = {r[1] for r in c.execute("SELECT * FROM sqlite_master WHERE type='index'")}
+            self.assertTrue({"ix_islem_gecmisi_is", "ix_entegrasyon_durum"} <= idx)
+        _baslat(self.db, self.yedek)        # ikinci açılış: geçmiş satırı silinmez
+        with closing(sqlite3.connect(self.db)) as c: self.assertEqual(c.execute("SELECT COUNT(*) FROM islem_gecmisi").fetchone()[0], 1)
+
     def test_migration_is_idempotent(self):
         _eski_sema(self.db); _baslat(self.db, self.yedek)
         with closing(sqlite3.connect(self.db)) as c:

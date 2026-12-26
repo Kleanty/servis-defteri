@@ -23,6 +23,11 @@
   <div class="small-muted mt-2">Oluşturma: {{i.olusturuldu_at|zaman}} · Son düzenleme: {{i.guncellendi_at|zaman}}</div>
   <div class="d-flex gap-2 mt-2"><button class="btn btn-primary btn-lg flex-fill">Kaydet</button><a class="btn btn-outline-secondary btn-lg" href="{{geri or url_for('is_emirleri')}}">Vazgeç</a></div>
 </form>
+{% if gecmis %}
+<details class="mt-4"><summary class="fw-semibold py-2">🕘 İşlem metni geçmişi <span class="badge text-bg-secondary ms-1">{{gecmis|length}}</span></summary>
+  {% for g in gecmis %}<div class="small border-bottom py-2"><div class="small-muted">{{g.zaman|zaman}} · {{g.kaynak or 'dış sistem'}}{% if g.kayit_no %} · {{g.kayit_no}}{% endif %}</div><div class="text-break"><s>{{g.eski}}</s> → {{g.yeni}}</div></div>{% endfor %}
+</details>
+{% endif %}
 {% if belgeler %}
 <details class="mt-4 belgeler"><summary class="fw-semibold py-2">📒 Muhasebe belgeleri <span class="badge text-bg-secondary ms-1">{{belgeler|length}}</span></summary>
   <div class="table-responsive"><table class="table table-sm align-middle mb-1"><thead><tr><th>Belge no</th><th>Tür</th><th>Tarih</th><th>Durum</th></tr></thead><tbody>

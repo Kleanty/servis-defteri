@@ -85,7 +85,7 @@ components:
         plaka: { type: string, example: "35 ABC 123", description: "Boşluk/tire fark etmez. Özel plaka için ozel_plaka=true." }
         ozel_plaka: { type: boolean }
         km: { type: integer, description: "Eşleştirmeyi güvenli yapar (varsayılan ±50 km tolerans). Kayıtlı giriş km'sinin yerine geçmez." }
-        yapilan_islem: { oneOf: [ { type: string }, { type: array, items: { type: string } } ], description: "Yapılan işlemler. Karşı sistem son karardır: mevcut 'Yapılan işlem' alanının YERİNE yazılır; ustanın yazdığı eski metin saklanmaz." }
+        yapilan_islem: { oneOf: [ { type: string }, { type: array, items: { type: string } } ], description: "Yapılan işlemler. Karşı sistem son karardır: mevcut 'Yapılan işlem' alanının YERİNE yazılır; önceki metin (ustanın yazdığı dahil) kaybolmaz: iş emri düzenle sayfasındaki **İşlem metni geçmişi** bölümüne zaman, kaynak ve belge numarasıyla kaydedilir; aynı metin tekrar gelirse geçmişe satır eklenmez." }
         durum: { type: string, enum: [Beklemede, Devam Ediyor, Tamamlandı], description: "Gönderilirse iş emri durumu bu olur. Tamamlandı ise gidiş zamanı yazılır." }
         gelis_zamani: { type: string, format: date-time, example: "2026-10-22T09:30:00+03:00", description: "ISO 8601. Yalnızca yeni kayıt açılırken kullanılır." }
         gidis_zamani: { type: string, format: date-time, example: "2026-10-22T17:00:00+03:00", description: "ISO 8601. durum=Tamamlandı ise gidiş zamanı olarak yazılır (yoksa şimdiki zaman)." }

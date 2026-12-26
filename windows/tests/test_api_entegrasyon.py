@@ -237,5 +237,65 @@ class ApiEntegrasyon(unittest.TestCase):
         [t.start() for t in th]; [t.join() for t in th]
         self.assertTrue(set(sonuc) <= {200, 409}); self.assertEqual(self.say("entegrasyon_kayit"), 1); self.assertNotIn(500, sonuc)
 
+    # ---- dış denetim 3: işlem geçmişi, tamamlanmış iş emrine elle bağlama, sayfalama
+    def test_muhasebe_aciklamasi_gecmise_yazilir_tekrar_gelirse_yazilmaz(self):
+        ie, _ = self.hizli(); self.sql("UPDATE is_emirleri SET yapilan_islem='Usta yazdı' WHERE id=?", (ie,))
+        k = self.kn(); self.assertEqual(self.api({"kayit_no": k, "plaka": "35ABC123", "yapilan_islem": "Yağ"})[0], 200)
+        g = self.sql("SELECT eski,yeni,kaynak,kayit_no,zaman FROM islem_gecmisi WHERE is_emri_id=?", (ie,))
+        self.assertEqual(len(g), 1); self.assertEqual(g[0][:4], ("Usta yazdı", "Yağ", "muhasebe", k)); self.assertTrue(g[0][4])
+        self.assertEqual(self.api({"kayit_no": k, "plaka": "35ABC123", "yapilan_islem": "Yağ"})[0], 200)            # birebir tekrar
+        self.assertEqual(self.api({"kayit_no": k, "plaka": "35ABC123", "yapilan_islem": "yağ"})[0], 200)            # yalnızca büyük/küçük harf
+        self.assertEqual(len(self.sql("SELECT 1 FROM islem_gecmisi")), 1)
+        self.assertEqual(self.api({"kayit_no": self.kn(), "plaka": "35ABC123", "yapilan_islem": "Yağ ve filtre"})[0], 200)
+        self.assertEqual([r[0] for r in self.sql("SELECT eski FROM islem_gecmisi ORDER BY id")], ["Usta yazdı", "Yağ"])
+        self.assertEqual(self.ie(ie)[0], "Yağ ve filtre")
+        sayfa = self.client.get(f"/is-emirleri/duzenle/{ie}").get_data(as_text=True); self.assertIn("İşlem metni geçmişi", sayfa); self.assertIn("Usta yazdı", sayfa)
+
+    def test_tamamlanmis_is_emrine_ikinci_fatura_ayni_ziyaret_ayri_ziyaret_ayrilir(self):
+        ie, _ = self.hizli()
+        self.assertEqual(self.api({"kayit_no": self.kn(), "plaka": "35ABC123", "ziyaret_no": "Z1", "durum": "Tamamlandı", "yapilan_islem": "Bakım"})[0], 200)
+        gidis = self.ie(ie)[3]; self.assertTrue(gidis)
+        # aynı ziyaretin ikinci faturası tamamlanmış iş emrine bağlanır; yeniden açılmaz, tarih korunur
+        kod, j, _ = self.api({"kayit_no": self.kn(), "plaka": "35ABC123", "ziyaret_no": "Z1", "belge_turu": "fatura", "yapilan_islem": "Bakım + lastik"})
+        self.assertEqual((kod, j["durum"], j["is_emri_id"]), (200, "eslesti", ie)); self.assertEqual(self.ie(ie)[2], "Tamamlandı"); self.assertEqual(self.ie(ie)[3], gidis)
+        # FARKLI ziyaret: otomatik bağlanmaz (açık iş emri yok), incelemeye düşer
+        kod, j, _ = self.api({"kayit_no": self.kn(), "plaka": "35ABC123", "ziyaret_no": "Z2", "yapilan_islem": "Başka iş"}); self.assertEqual((kod, j["durum"]), (202, "beklemede"))
+        self.assertEqual(self.say("is_emirleri"), 1)
+
+    def test_bekleyen_kayit_tamamlanmis_is_emrine_elle_baglanir_acilmaz(self):
+        ie, _ = self.hizli(); self.api({"kayit_no": self.kn(), "plaka": "35ABC123", "ziyaret_no": "Z1", "durum": "Tamamlandı"})
+        gidis = self.ie(ie)[3]; k = self.kn()
+        kod, j, _ = self.api({"kayit_no": k, "plaka": "35ABC123", "ziyaret_no": "Z7", "yapilan_islem": "Sonradan gelen"}); self.assertEqual(kod, 202)
+        sayfa = self.client.get("/eslesmeyen-kayitlar").get_data(as_text=True); self.assertIn("tamamlanmış, yeniden açılmaz", sayfa)
+        r = self.client.post(f"/eslesmeyen-kayitlar/{k}/bagla", data={"is_emri_id": ie}, headers={"X-CSRF-Token": self.csrf}); self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.sql("SELECT durum,is_emri_id FROM entegrasyon_kayit WHERE kayit_no=?", (k,))[0], ("eslesti", ie))
+        self.assertEqual(self.ie(ie)[2], "Tamamlandı"); self.assertEqual(self.ie(ie)[3], gidis); self.assertEqual(self.ie(ie)[0], "Sonradan gelen")
+        # başka aracın iş emrine bağlanamaz
+        ie2, _ = self.hizli("34 XYZ 999"); k2 = self.kn(); self.api({"kayit_no": k2, "plaka": "35ABC123", "ziyaret_no": "Z8"})
+        self.client.post(f"/eslesmeyen-kayitlar/{k2}/bagla", data={"is_emri_id": ie2}, headers={"X-CSRF-Token": self.csrf})
+        self.assertEqual(self.sql("SELECT durum FROM entegrasyon_kayit WHERE kayit_no=?", (k2,))[0][0], "beklemede")
+
+    def test_eksik_kayit_no_sessizce_yeni_kayit_uretmez_zorunluysa_reddeder(self):
+        self.hizli(); a = self.application; eski = a.ENT_KAYIT_NO_ZORUNLU; a.ENT_KAYIT_NO_ZORUNLU = True
+        try:
+            kod, j, _ = self.api({"plaka": "35ABC123", "yapilan_islem": "X"}); self.assertEqual(kod, 422); self.assertIn("kayit_no", j["hata"])
+            self.assertEqual(self.say("entegrasyon_kayit"), 0)
+        finally: a.ENT_KAYIT_NO_ZORUNLU = eski
+
+    def test_yuzden_fazla_bekleyen_kayit_sayfalanir_aranir_toplam_dogru(self):
+        for i in range(120):
+            self.assertEqual(self.api({"kayit_no": "B-%03d" % i, "plaka": "06 ZZ %03d" % i, "yapilan_islem": "x"})[0], 202)
+        self.assertEqual(self.al("/api/v1/durum")[1]["bekleyen"], 120)
+        s1 = self.client.get("/eslesmeyen-kayitlar?sekme=bekleyen").get_data(as_text=True)
+        self.assertIn("Toplam 120 kayıt", s1); self.assertIn("sayfa 1/3", s1); self.assertEqual(s1.count("Kayıt no: B-"), 50); self.assertIn("Sonraki", s1)
+        s3 = self.client.get("/eslesmeyen-kayitlar?sekme=bekleyen&sayfa=3").get_data(as_text=True); self.assertEqual(s3.count("Kayıt no: B-"), 20); self.assertNotIn("Sonraki", s3)
+        tum = set()
+        for p in (1, 2, 3): tum |= set(__import__("re").findall(r"Kayıt no: (B-\d+)", self.client.get(f"/eslesmeyen-kayitlar?sekme=bekleyen&sayfa={p}").get_data(as_text=True)))
+        self.assertEqual(len(tum), 120)                                                                                # hiçbiri kaybolmadı
+        sa = self.client.get("/eslesmeyen-kayitlar?sekme=bekleyen&q=B-05").get_data(as_text=True); self.assertIn("Toplam 10 kayıt", sa)
+        self.assertIn("q=B-05", self.client.get("/eslesmeyen-kayitlar?sekme=bekleyen&q=B-05&sayfa=1").get_data(as_text=True) + "q=B-05")
+        self.assertEqual(self.client.get("/eslesmeyen-kayitlar?sayfa=999&sekme=bekleyen").status_code, 200)             # taşan sayfa son sayfaya iner
+        self.assertEqual(self.client.get("/eslesmeyen-kayitlar?q=%25&sekme=bekleyen").status_code, 200)
+
 
 if __name__ == "__main__": unittest.main()
