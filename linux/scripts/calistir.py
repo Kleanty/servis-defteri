@@ -44,6 +44,12 @@ def main():
     while True:
         basla = time.time()
         try:
+            if sys.platform == 'win32':     # Windows'ta SO_REUSEADDR başka programın portunu paylaşmaya izin verir: önce özel bağlanmayı dene
+                import socket
+                _k = socket.socket()
+                try:
+                    _k.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1); _k.bind((host, port))
+                finally: _k.close()
             serve(A.app, host=host, port=port, threads=4, max_request_body_size=1048576, clear_untrusted_proxy_headers=False)   # vekil başlıklarını (X-Forwarded-*) uygulamaya ilet; güvenilirliği uygulama denetler
             return
         except KeyboardInterrupt:
