@@ -116,6 +116,54 @@ class AkisSayfalari(unittest.TestCase):
         self.assertEqual(self.post("/is-emirleri/hizli", {k: v for k, v in veri.items() if k != "form_id"}).status_code, 302)
         self.assertEqual(self.query("SELECT COUNT(*) FROM is_emirleri")[0][0], 3)
 
+    def test_csv_disa_aktarma(self):
+        self.post("/is-emirleri/hizli", {"plaka": "35 ABC 123", "giris_km": "1000", "gelis_nedeni": "=1+1", "musteri_ad": "Ayşe Çelik", "telefon": "0532 111 22 33"})
+        for tur, baslik in (("musteriler", "Ad Soyad"), ("araclar", "Plaka"), ("is-emirleri", "Geliş nedeni")):
+            r = self.client.get(f"/disa-aktar/{tur}.csv")
+            self.assertEqual(r.status_code, 200, tur)
+            self.assertIn("text/csv", r.headers["Content-Type"]); self.assertIn("attachment", r.headers["Content-Disposition"])
+            self.assertEqual(r.headers["Cache-Control"], "no-store")
+            govde = r.get_data()
+            self.assertTrue(govde.startswith(b"\xef\xbb\xbf"), "Excel için BOM olmalı")
+            metin = govde.decode("utf-8-sig"); self.assertIn(baslik, metin.split("\r\n")[0])
+            self.assertGreaterEqual(len(metin.strip().split("\r\n")), 2, tur)
+        self.assertIn("AYŞE ÇELİK", self.client.get("/disa-aktar/musteriler.csv").get_data(as_text=True))
+        # Excel formülü olarak çalışmasın: "=1+1" başına kesme işareti alır
+        self.assertIn("'=1+1", self.client.get("/disa-aktar/is-emirleri.csv").get_data(as_text=True))
+        self.assertEqual(self.client.get("/disa-aktar/bilinmeyen.csv").status_code, 404)
+        # girişsiz erişim yok
+        with self.application.app.test_client() as anonim:
+            self.assertIn(anonim.get("/disa-aktar/musteriler.csv").status_code, (302, 401, 403))
+
+    def test_cop_kutusu_silinen_is_emri_geri_gelir(self):
+        ie, arac = self._hizli()
+        self.assertEqual(self.post(f"/is-emirleri/sil/{ie}", {}).status_code, 302)
+        self.assertEqual(self.query("SELECT COUNT(*) FROM is_emirleri WHERE id=?", (ie,))[0][0], 0)
+        cop = self.query("SELECT id, tablo FROM cop")
+        self.assertEqual([c[1] for c in cop], ["is_emirleri"])
+        self.assertEqual(self.client.get("/silinenler").status_code, 200)
+        self.assertEqual(self.post(f"/silinenler/{cop[0][0]}/geri", {}).status_code, 302)
+        self.assertEqual(self.query("SELECT arac_id FROM is_emirleri WHERE id=?", (ie,)), [(arac,)])
+        self.assertEqual(self.query("SELECT COUNT(*) FROM cop")[0][0], 0)
+        # olmayan çöp kaydı: 404
+        self.assertEqual(self.post("/silinenler/99999/geri", {}).status_code, 404)
+
+    def test_cop_kutusu_bagli_kayit_yokken_geri_getirmez_sonra_getirir(self):
+        ie, arac = self._hizli()
+        self.post(f"/is-emirleri/sil/{ie}", {}); self.post(f"/araclar/sil/{arac}", {})
+        self.assertEqual(self.query("SELECT COUNT(*) FROM araclar WHERE id=?", (arac,))[0][0], 0)
+        ie_cop = self.query("SELECT id FROM cop WHERE tablo='is_emirleri'")[0][0]
+        arac_cop = self.query("SELECT id FROM cop WHERE tablo='araclar'")[0][0]
+        # araç yokken iş emri geri gelmez, çöp kaydı korunur, veri bozulmaz
+        r = self.post(f"/silinenler/{ie_cop}/geri", {}); self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.query("SELECT COUNT(*) FROM is_emirleri")[0][0], 0)
+        self.assertEqual(self.query("SELECT COUNT(*) FROM cop WHERE id=?", (ie_cop,))[0][0], 1)
+        # önce araç, sonra iş emri
+        self.post(f"/silinenler/{arac_cop}/geri", {}); self.post(f"/silinenler/{ie_cop}/geri", {})
+        self.assertEqual(self.query("SELECT COUNT(*) FROM araclar WHERE id=?", (arac,))[0][0], 1)
+        self.assertEqual(self.query("SELECT COUNT(*) FROM is_emirleri WHERE id=?", (ie,))[0][0], 1)
+        self.assertEqual(self.query("SELECT COUNT(*) FROM cop")[0][0], 0)
+
     def test_dis_denetim_duzeltmeleri(self):
         import json as _json
         sec = sys.modules["security"]

@@ -31,7 +31,7 @@
 
 <div class="card shadow-sm mb-3"><div class="card-header fw-semibold d-flex justify-content-between">Bugün gelen <span class="badge text-bg-info">{{bugun_gelen}}</span></div>
 <div class="list-group list-group-flush">
-{% for r in bugun_listesi %}<a class="list-group-item d-flex justify-content-between align-items-center py-3" href="{{url_for('arac_detay',arac_id=r.arac_id)}}"><span><b class="fs-5">{{r.plaka|plaka_goster}}</b><br><span class="small-muted">{{r.ad_soyad}} · {{ (r.gelis_at|string)[11:16] }}</span></span><span class="badge text-bg-{{durum_renk[r.durum]}} fs-6">{{r.durum}}</span></a>
+{% for r in bugun_listesi %}<a class="list-group-item d-flex justify-content-between align-items-center py-3" href="{{url_for('arac_detay',arac_id=r.arac_id)}}"><span><b class="fs-5">{{r.plaka|plaka_goster}}</b><br><span class="small-muted">{{r.ad_soyad}} · {{ (r.gelis_at|string)[11:16] }}</span></span><span class="badge text-bg-{{durum_renk[r.durum]|replace('primary','devam')}} fs-6">{{r.durum}}</span></a>
 {% else %}<div class="list-group-item text-center text-muted py-4">Bugün henüz kayıt yok.</div>{% endfor %}
 </div></div>
 {% if yedek.kotu %}<a class="alert alert-danger bildirim d-block text-decoration-none mt-3" href="{{url_for('istatistik')}}#alt">💾 {{yedek.metin}} Yedekleme çalışmıyor olabilir.</a>{% endif %}
