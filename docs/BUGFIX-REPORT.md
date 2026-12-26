@@ -40,7 +40,7 @@ API istek ve yanıt biçimi değişmedi.
 
 ## Çalıştırılamayan / doğrulanmayan
 
-- Windows `.bat`/`.ps1` betikleri, servis kurulumu, yazıcı: **hiç çalıştırılmadı** (Windows yok).
+- Windows `.bat`/`.ps1` betikleri, servis kurulumu, yazıcı: **çalıştırılmadı**. Yalnızca Python testleri gerçek Windows'ta (GitHub Actions) çalıştı.
 - Gerçek Raspberry Pi kurulumu, USB yedek, gerçek yazıcı: çalıştırılmadı.
 - Gerçek muhasebe programına bağlantı: yapılmadı, yalnızca test istekleri.
 - Yeni arayüz (arama kutusu, sayfalama, geçmiş bölümü) tarayıcıda gözle kontrol edilmedi; şablonlar testlerde derlendi ve çıktısı doğrulandı.
@@ -48,7 +48,11 @@ API istek ve yanıt biçimi değişmedi.
 
 ## Çözülmemiş / karar bekleyen
 
-- **CI (P2):** Windows paketi için `windows-latest` işi eklendi (`test-windows`). GitHub'da henüz çalışmadı; ilk çalıştırmada Windows'a özgü bir test kırmızı çıkabilir, sonucu görünce düzeltilecek.
+- **CI (P2) – çözüldü:** Windows paketi için gerçek `windows-latest` işi (`test-windows`) eklendi. İlk çalıştırmada kırmızı çıktı (1 başarısızlık + 20 hata, 237 test); düzeltmelerden sonra **249 testin hepsi gerçek Windows'ta geçti** (8 atlandı).
+  - 20 hata: CI, `.bat`/`kur.ps1` gibi `PYTHONUTF8=1` ile başlatılmıyordu (yerel kod sayfası cp1252). CI işine `PYTHONUTF8: "1"` eklendi; gerçek kurulum zaten böyle çalışıyor.
+  - **Ürün düzeltmesi 1:** `app/config.py` ilk kurulum şifre başlığını yazdıramazsa (UTF-8 olmayan konsol) başlatma çöküyordu; artık ASCII yedek mesaj yazıyor.
+  - **Ürün düzeltmesi 2 (Windows):** `scripts/calistir.py` — Windows'ta `SO_REUSEADDR` başka programın dinlediği porta bağlanmaya izin veriyordu, yani sunucu portu paylaşıp "kullanılıyor" hatası vermiyordu. Windows'ta artık önce özel (`SO_EXCLUSIVEADDRUSE`) bağlanma deneniyor; port doluysa mevcut açık hata ve yeniden deneme akışı çalışıyor.
+  - Test: `test_wal_icindeki_kayit_onceki_kopyada_kalir` Windows'ta atlanır (açık bağlantı varken dosya değiştirilemez; gerçek kullanımda servis önce durdurulur).
 - **Tek ortak parola, rol yok (P3):** Kullanıcı/rol sistemi büyük bir mimari değişiklik; yapılmadı.
 - **Güncelleme paketi imzasız (P3).** Güncelleyici yalnızca HTTPS ve zip doğrulamasına dayanıyor.
 - Tamamlanmış iş emrine **otomatik** bağlama yalnızca `ziyaret_no` ile; numarasız belge incelemeye düşüyor (kasıtlı).
