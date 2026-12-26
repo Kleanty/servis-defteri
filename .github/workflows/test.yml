@@ -22,6 +22,8 @@ jobs:
   test-windows:
     # Windows paketi gerçek Windows'ta da çalışmalı (yollar, satır sonları, SQLite dosya kilidi, Windows'a özgü testler)
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"        # SERVIS-DEFTERI.bat ve kur.ps1 de böyle başlatır
     defaults:
       run:
         working-directory: windows

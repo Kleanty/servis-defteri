@@ -124,11 +124,14 @@ def _load_password_hash():
                 os.close(fd)
     except OSError:
         pass
-    print(
-        f'\n*** İLK KURULUM: yönetici şifresi (bir kez gösterilir): {password}\n'
-        '*** Değiştirmek için: python scripts/sifre_degistir.py\n',
-        flush=True,
-    )
+    try:
+        print(
+            f'\n*** İLK KURULUM: yönetici şifresi (bir kez gösterilir): {password}\n'
+            '*** Değiştirmek için: python scripts/sifre_degistir.py\n',
+            flush=True,
+        )
+    except UnicodeEncodeError:      # konsol UTF-8 değilse (ör. eski kod sayfası) başlatma çökmesin; şifre ILK_SIFRE.txt'de
+        print('\n*** ILK KURULUM: yonetici sifresi (bir kez gosterilir): %s\n' % password, flush=True)
     return password_hash
 
 
