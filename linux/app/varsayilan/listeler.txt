@@ -1,0 +1,264 @@
+# Yakıt, şanzıman ve hazır işlem listeleri. Her satır bir seçenek.
+# - Bir seçeneği çıkarmak için satırını sil, eklemek için yeni satır yaz.
+# - [İşlem: 🛢️ Kategori adı] başlığı bir işlem grubudur. İlk sözcük simge ise düğmede görünür. Grubu silersen tamamı kalkar.
+# - '#' ile başlayan satırlar yok sayılır. Kaydettikten sonra uygulamayı yeniden başlatmana gerek yok.
+# - Eski kayıtlarda geçen seçenekler listeden çıkarsan bile kayıtlarda aynen görünür.
+
+[Yakıt]
+Benzin
+Dizel
+Benzin + LPG
+
+[Şanzıman]
+Manuel
+Otomatik
+Yarı otomatik
+
+[İşlem: 🛢️ Bakım ve sıvılar]
+Periyodik bakım
+Yağ değişimi
+Yağ filtresi
+Hava filtresi
+Polen filtresi
+Yakıt filtresi
+Antifriz / soğutma
+Fren hidroliği değişimi
+Şanzıman yağı
+Diferansiyel yağı
+Direksiyon hidrolik yağı
+Mevsimlik kontrol
+
+[İşlem: 🧾 Ağır bakım]
+Ağır bakım
+Triger seti + devirdaim
+Yağ + 3 filtre (yağ/hava/polen)
+Yağ + 4 filtre (yağ/hava/polen/yakıt)
+Buji + bobin
+Şanzıman yağı + filtre
+Genel bakım kontrolü
+
+[İşlem: 🛑 Fren]
+Fren
+Fren balatası
+Fren diski
+Fren kaliperi
+El freni
+ABS arızası
+Fren hortumu / borusu
+Ön fren balatası
+Arka fren balatası
+Ön fren diski
+Arka fren diski
+Fren kaliperi sağ
+Fren kaliperi sol
+Fren hortumu sağ
+Fren hortumu sol
+
+[İşlem: ⚙️ Motor]
+Triger seti
+Devirdaim
+V kayışı / alternatör kayışı
+Buji
+Enjektör temizliği
+Turbo
+EGR / DPF temizliği
+Silindir kapak contası
+Motor takozu
+Yağ kaçağı
+Soğutma radyatörü
+Termostat
+Motor kulağı sağ
+Motor kulağı sol
+Yağ pompası
+Kasnak / gergi
+
+[İşlem: 🦾 Ön takım (sağ/sol)]
+Direksiyon / süspansiyon
+Ön amortisör sağ
+Ön amortisör sol
+Ön helezon yayı sağ
+Ön helezon yayı sol
+Ön rotil sağ
+Ön rotil sol
+Ön rot başı sağ
+Ön rot başı sol
+Ön z rot sağ
+Ön z rot sol
+Ön salıncak sağ
+Ön salıncak sol
+Ön salıncak burcu sağ
+Ön salıncak burcu sol
+Ön tekerlek rulmanı sağ
+Ön tekerlek rulmanı sol
+Ön aks sağ
+Ön aks sol
+Ön aks körüğü sağ
+Ön aks körüğü sol
+Ön amortisör takozu sağ
+Ön amortisör takozu sol
+
+[İşlem: 🦿 Arka takım (sağ/sol)]
+Arka amortisör sağ
+Arka amortisör sol
+Arka helezon yayı sağ
+Arka helezon yayı sol
+Arka tekerlek rulmanı sağ
+Arka tekerlek rulmanı sol
+Arka salıncak sağ
+Arka salıncak sol
+Arka salıncak burcu sağ
+Arka salıncak burcu sol
+Arka z rot sağ
+Arka z rot sol
+Arka amortisör takozu sağ
+Arka amortisör takozu sol
+Arka dingil / aks
+
+[İşlem: 🔧 Alt takım ve direksiyon]
+Amortisör
+Helezon yayı
+Rot / rotil
+Z rot
+Salıncak / burç
+Tekerlek rulmanı
+Aks / aks körüğü
+Direksiyon kutusu
+Rot balans
+Direksiyon pompası
+Direksiyon rotu
+Alt takım kontrolü
+
+[İşlem: 🛞 Lastik ve jant]
+Lastik değişimi
+Balans
+Lastik tamiri
+Jant düzeltme
+Lastik saklama
+Rot ayarı
+Ön lastik sağ
+Ön lastik sol
+Arka lastik sağ
+Arka lastik sol
+4 lastik değişimi
+Lastik sökme / takma
+
+[İşlem: ⚡ Elektrik ve elektronik]
+Akü
+Marş / şarj
+Alternatör
+Elektrik arızası
+Far / ampul
+Silecek
+Sensör
+Bilgisayar / arıza kodu
+Kilit / cam düğmesi
+Marş motoru
+Akü kutup başı
+Sigorta / röle
+Elektrik tesisatı
+
+[İşlem: 📡 Sensör ve beyin]
+Oksijen sensörü (lambda)
+Krank sensörü
+Kam sensörü
+Map sensörü
+Hava akış (debimetre) sensörü
+Su ısı sensörü
+ABS sensörü sağ ön
+ABS sensörü sol ön
+ABS sensörü sağ arka
+ABS sensörü sol arka
+Motor beyni (ECU) kontrolü
+Arıza kodu silme / okuma
+Kodlama / programlama
+Gaz kelebeği temizliği
+Airbag arızası
+
+[İşlem: 💡 Aydınlatma, cam ve ayna]
+Ön far sağ
+Ön far sol
+Ön sis farı sağ
+Ön sis farı sol
+Stop lambası sağ
+Stop lambası sol
+Sinyal lambası sağ
+Sinyal lambası sol
+Dikiz aynası sağ
+Dikiz aynası sol
+Cam kaldırma motoru sağ
+Cam kaldırma motoru sol
+Cam düğmesi sağ
+Cam düğmesi sol
+Far ampulü
+Park / plaka lambası
+Silecek motoru
+Silecek lastiği
+Ön cam
+Arka cam
+Cam filmi
+Ayna camı değişimi
+
+[İşlem: ❄️ Klima ve ısıtma]
+Klima bakımı
+Klima gazı
+Klima kompresörü
+Kalorifer
+Klima radyatörü
+Klima fanı
+Kalorifer radyatörü
+Klima kaçak kontrolü
+
+[İşlem: 🔩 Şanzıman ve debriyaj]
+Debriyaj
+Volan
+Otomatik şanzıman bakımı
+Şanzıman tamiri
+Şaft
+Debriyaj seti
+Debriyaj bilyası
+Debriyaj merkezi
+Şanzıman takozu
+Şanzıman keçesi
+
+[İşlem: 💨 Egzoz]
+Egzoz
+Egzoz susturucu
+Katalitik konvertör
+Egzoz manifoldu
+Egzoz contası
+Ön susturucu
+Arka susturucu
+Egzoz askı lastiği
+Egzoz kaynak
+
+[İşlem: ⛽ LPG]
+LPG ayarı / bakımı
+LPG montajı
+LPG filtre değişimi
+LPG enjektör bakımı
+LPG beyin ayarı
+LPG kaçak kontrolü
+LPG tüp muayenesi
+LPG vakum hortumu
+LPG buharlaştırıcı (reduktör) bakımı
+
+[İşlem: 🧰 Diğer]
+Arıza tespiti
+Genel kontrol
+Muayene hazırlığı
+Kaporta / boya
+Cam tamiri
+Detaylı yıkama
+Yol yardımı / çekici
+Fren balata spreyi (fren temizleme)
+Pas sökücü sprey
+Yakıt sistemi katkısı
+Yağ katkısı
+Radyatör katkısı / çatlak giderici
+Motor temizleme spreyi
+Gaz kelebeği temizleme spreyi
+Elektrik kontak spreyi
+Silikon sprey
+Yağlama spreyi
+Emniyet kemeri yağlama spreyi
+Klima temizleme spreyi

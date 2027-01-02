@@ -1,0 +1,37 @@
+# Marka listesi ve model önerileri.
+# Her satır bir marka:   Marka: Model 1, Model 2, Model 3
+# - Markayı listeden çıkarmak için satırını sil. Yeni marka için yeni satır ekle (sıra = ekrandaki sıra).
+# - Model yazmazsan yalnızca marka adı yazabilirsin (örn: Tesla). Model önerileri yalnızca öneridir, listede olmayan model elle yazılabilir.
+# - '#' ile başlayan satırlar yok sayılır. Kaydettikten sonra uygulamayı yeniden başlatmana gerek yok.
+# - Dosyayı bozarsan bozuk satır atlanır; hiç okunamazsa hazır liste kullanılır.
+
+Fiat: Egea, Linea, Punto, Grande Punto, Doblo, Fiorino, Albea, Palio, Panda, 500, 500L, 500X, Tipo, Bravo, Stilo, Uno, Tempra, Marea, Siena, Qubo, Ducato, Fullback, Freemont, Scudo
+Renault: Clio, Megane, Symbol, Fluence, Taliant, Captur, Kadjar, Austral, Arkana, Laguna, Talisman, Kangoo, Twingo, Express, Trafic, Master, Scenic, Koleos, Espace, Zoe, Rafale, R9, R12, R19, R21
+Volkswagen: Golf, Polo, Passat, Jetta, Tiguan, T-Roc, T-Cross, Touran, Caddy, Transporter, Amarok, Bora, Lupo, Arteon, Touareg, Sharan, Scirocco, Beetle, Crafter, ID.3, ID.4, Up
+Ford: Focus, Fiesta, Mondeo, Fusion, Kuga, Puma, EcoSport, C-Max, S-Max, Galaxy, Transit, Transit Connect, Transit Courier, Tourneo Courier, Tourneo Custom, Courier, Connect, Ranger, Escort, Ka, Mustang
+Opel: Astra, Corsa, Insignia, Vectra, Mokka, Crossland, Grandland, Zafira, Meriva, Combo, Vivaro, Movano, Tigra, Omega, Calibra, Agila, Adam, Kadett
+Hyundai: i10, i20, i30, i40, Accent, Accent Blue, Elantra, Tucson, Bayon, Kona, Santa Fe, ix35, ix20, Getz, Matrix, Atos, Starex, H-100, Ioniq, Sonata
+Toyota: Corolla, Auris, Yaris, Avensis, Camry, C-HR, RAV4, Hilux, Land Cruiser, Verso, Aygo, Prius, Proace, Proace City, Urban Cruiser, Supra, Celica, Carina
+Peugeot: 106, 107, 108, 205, 206, 207, 208, 301, 306, 307, 308, 405, 406, 407, 408, 508, 2008, 3008, 5008, Partner, Rifter, Expert, Traveller, Boxer, Bipper, RCZ
+Citroën: C1, C2, C3, C3 Aircross, C4, C4 Cactus, C4 Picasso, C5, C5 Aircross, C-Elysée, Berlingo, Nemo, Jumpy, Jumper, DS3, DS4, Saxo, Xsara, Xantia, ZX, AX, Space Tourer
+Dacia: Duster, Sandero, Sandero Stepway, Logan, Lodgy, Dokker, Jogger, Spring, Bigster, Solenza, 1300, 1310
+Honda: Civic, Accord, CR-V, Jazz, City, HR-V, FR-V, Legend, Prelude, Insight, CR-Z, Stream
+Skoda: Octavia, Fabia, Superb, Rapid, Yeti, Kodiaq, Karoq, Kamiq, Scala, Roomster, Citigo, Felicia, Favorit, Enyaq
+Nissan: Qashqai, Juke, Micra, Note, Almera, Primera, X-Trail, Navara, Pulsar, Leaf, Sunny, Terrano, Patrol, NV200, Kubistar, Murano
+Seat: Leon, Ibiza, Toledo, Altea, Cordoba, Arona, Ateca, Tarraco, Alhambra, Exeo, Mii, Inca, Arosa
+Mercedes-Benz: A Serisi, B Serisi, C Serisi, E Serisi, S Serisi, CLA, CLS, GLA, GLB, GLC, GLE, ML, Vito, Sprinter, Citan, Viano, SLK, 190, 124
+BMW: 1 Serisi, 2 Serisi, 3 Serisi, 4 Serisi, 5 Serisi, 6 Serisi, 7 Serisi, X1, X2, X3, X4, X5, X6, Z4, i3, M3, M5
+Audi: A1, A3, A4, A5, A6, A7, A8, Q2, Q3, Q5, Q7, Q8, TT, R8, e-tron, 80, 100
+Kia: Rio, Ceed, Cerato, Picanto, Sportage, Sorento, Stonic, Niro, Venga, Soul, Carens, Optima, Stinger, XCeed, EV6, Pride
+Mazda: 2, 3, 5, 6, CX-3, CX-5, CX-30, MX-5, 323, 626
+Chevrolet: Aveo, Cruze, Lacetti, Spark, Captiva, Kalos, Matiz, Epica, Camaro, Rezzo, Trax
+Suzuki: Swift, Vitara, SX4, Ignis, Baleno, Jimny, Alto, Splash, Liana, Wagon R, S-Cross, Celerio
+Mitsubishi: Lancer, L200, Outlander, ASX, Colt, Pajero, Space Star, Galant, Carisma, Eclipse Cross
+Volvo: S40, S60, S80, S90, V40, V50, V60, V70, V90, XC40, XC60, XC70, XC90
+Alfa Romeo: Giulietta, Giulia, MiTo, 147, 156, 159, 166, Stelvio, Brera, Tonale
+Mini: Cooper, Cooper S, One, Clubman, Countryman, Paceman
+Jeep: Renegade, Compass, Cherokee, Grand Cherokee, Wrangler, Avenger, Patriot
+Land Rover: Defender, Discovery, Discovery Sport, Freelander, Range Rover, Range Rover Evoque, Range Rover Sport, Range Rover Velar
+Tofaş: Şahin, Kartal, Doğan, Serçe, Murat 124, Murat 131, Tempra
+Lada: Niva, Samara, Vega, Kalina, Priora, Granta, 2105, 2107
+Daewoo: Nexia, Lanos, Matiz, Tico, Espero, Leganza, Kalos, Nubira, Racer, Cielo

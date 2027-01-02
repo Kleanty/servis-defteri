@@ -1,0 +1,62 @@
+name: testler
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.12"]
+        paket: [windows, linux]
+    defaults:
+      run:
+        working-directory: ${{ matrix.paket }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -r requirements.txt -c constraints.txt      # dükkânlardaki kurulumla aynı sürümler
+      - name: Testleri çalıştır
+        run: python -m unittest discover -s tests -v
+
+  test-windows:
+    # Windows paketi gerçek Windows'ta da çalışmalı (yollar, satır sonları, SQLite dosya kilidi, Windows'a özgü testler)
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"        # SERVIS-DEFTERI.bat ve kur.ps1 de böyle başlatır
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt -c constraints.txt
+      - name: Testleri çalıştır
+        run: python -m unittest discover -s tests -v
+
+  surum:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: linux ve windows VERSION aynı ve 1.2.3 biçiminde olmalı
+        run: |
+          a=$(tr -d '\r\n ' < linux/VERSION); b=$(tr -d '\r\n ' < windows/VERSION)
+          echo "linux=$a windows=$b"
+          [ "$a" = "$b" ] && echo "$a" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
+
+  parite:
+    # Linux ve Windows paketlerinin ortak dosyaları aynı kalmalı (yalnızca tema, kurulum betikleri ve platform dosyaları ayrışır)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ortak dosyalar birebir aynı olmalı
+        run: |
+          fark=0
+          for f in $(cd linux && ls app/*.py app/varsayilan/* app/static/*.js app/templates/*.html scripts/_ortam.py scripts/guncelle.py scripts/yedek.py 2>/dev/null); do
+            case "$f" in app/config.py|app/templates/anasayfa.html|app/templates/base.html|app/templates/login.html|app/templates/qr_arac.html) continue;; esac
+            diff -q --strip-trailing-cr "linux/$f" "windows/$f" >/dev/null || { echo "FARKLI: $f"; fark=1; }
+          done
+          diff -q --strip-trailing-cr linux/app/config.py windows/app/config.py >/dev/null || { echo "FARKLI: app/config.py"; fark=1; }
+          exit $fark

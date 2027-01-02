@@ -1,0 +1,10 @@
+# Her gece 02:00 (ZAMAN_DILIMI saatiyle; bilgisayar UTC olsa da). Bilgisayar o saatte kapalıysa açılınca yedek alınır.
+[Unit]
+Description=Servis Defteri - gece yedegi
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 ZAMAN_DILIMI
+Persistent=true
+
+[Install]
+WantedBy=timers.target

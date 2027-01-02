@@ -1,0 +1,9 @@
+{% extends 'base.html' %}{% block content %}
+<div class="baslik-satir"><a class="geri-ok" href="{{url_for('istatistik')}}" aria-label="İstatistik" title="İstatistik">←</a><h2 class="h4 mb-1">🔔 Bildirimler</h2></div>
+{% if kotu24 %}<div class="alert alert-danger py-2 fw-semibold">⚠️ Son 24 saatte {{kotu24}} kesinti oldu.</div>{% endif %}
+<div class="list-group shadow-sm mb-3">
+{% for r in satir %}<div class="list-group-item py-2"><div class="d-flex justify-content-between gap-2"><span class="fw-semibold text-break">{{'🔴' if r.kotu else '🟢'}} {{r.baslik}}</span><span class="small-muted text-nowrap">{{r.zaman[8:10]}}.{{r.zaman[5:7]}} {{r.zaman[11:16]}}</span></div>{% if r.aciklama %}<div class="text-break small-muted">{{r.aciklama}}</div>{% endif %}</div>
+{% else %}<div class="list-group-item text-center text-muted py-5">Henüz bildirim yok.</div>{% endfor %}
+</div>
+<div class="d-flex gap-2 mb-3">{% if sayfa>1 %}<a class="btn btn-outline-secondary" href="{{url_for('bildirimler',s=sayfa-1)}}">◀ Daha yeni</a>{% endif %}{% if sonra %}<a class="btn btn-outline-secondary" href="{{url_for('bildirimler',s=sayfa+1)}}">Daha eski ▶</a>{% endif %}</div>
+{% endblock %}

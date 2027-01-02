@@ -1,0 +1,11 @@
+# Günlük yedek işi. install/kurulum.sh bunu KULLANICI ve DIZIN ile üretir (install/servis-defteri-yedek.service).
+[Unit]
+Description=Servis Defteri - veritabani yedegi
+
+[Service]
+Type=oneshot
+User=KULLANICI
+WorkingDirectory=DIZIN
+ExecStart=DIZIN/venv/bin/python DIZIN/scripts/yedek.py
+# '+' = root olarak: servisyedek etiketli bellek takılı ama bağlı değilse bağlar, yedeği kopyalar, çıkarır (yoksa sessizce geçer)
+ExecStartPost=+DIZIN/venv/bin/python DIZIN/scripts/usb_yedek.py --kullanici KULLANICI --hazir
